@@ -135,5 +135,14 @@ export const routes: Routes = [
       },
     ],
   },
+  {
+    // Single weekly page: Edit / New / Paste happen inline, so there are no new / :id routes.
+    path: 'featured-promo-items',
+    title: '上稿作業 FeaturedPromoItem',
+    loadComponent: () =>
+      import('@features/featured-promo-items/featured-promo-item-list/featured-promo-item-list').then(
+        (m) => m.FeaturedPromoItemList,
+      ),
+  },
   { path: '**', redirectTo: 'app-roles' },
 ];

@@ -57,4 +57,21 @@ public class FakeLookupRepository(FakePublishStatusRepository publishStatuses, F
 
     public Task<IEnumerable<JobCategoryLookup>> GetJobCategoriesAsync()
         => Task.FromResult<IEnumerable<JobCategoryLookup>>(JobCategories.ToList());
+
+    public Task<IEnumerable<TrainingCenterLookup>> GetTrainingCentersAsync()
+        => Task.FromResult<IEnumerable<TrainingCenterLookup>>(FakeFeaturedPromoItemRepository.TrainingCenters
+            .OrderBy(c => c.DisplayOrder).ThenBy(c => c.Pkid)
+            .Select(c => new TrainingCenterLookup { Pkid = c.Pkid, Name = c.Name })
+            .ToList());
+
+    /// <summary>Contains-match (wildcards literal, like the escaped SQL LIKE), case-insensitive, PromoCode DESC.</summary>
+    public Task<IEnumerable<PromotionLookup>> GetPromotionsAsync(string? keyword, int take)
+    {
+        var kw = keyword?.Trim();
+        return Task.FromResult<IEnumerable<PromotionLookup>>(FakeFeaturedPromoItemRepository.Promotions
+            .Where(p => string.IsNullOrEmpty(kw) || p.PromoCode.Contains(kw, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(p => p.PromoCode, StringComparer.Ordinal).ThenByDescending(p => p.Pkid)
+            .Take(take)
+            .ToList());
+    }
 }

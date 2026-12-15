@@ -1,4 +1,4 @@
-import { addYears, parseIsoDate, toIsoDate, today } from './date.util';
+import { addDays, addYears, parseIsoDate, startOfWeek, toIsoDate, today } from './date.util';
 
 describe('date.util', () => {
   it('toIsoDate() uses local components (no UTC shift at local midnight)', () => {
@@ -28,5 +28,17 @@ describe('date.util', () => {
     const t = today();
     expect([t.getHours(), t.getMinutes(), t.getSeconds()]).toEqual([0, 0, 0]);
     expect(t.getDate()).toBe(new Date().getDate());
+  });
+
+  it('addDays() crosses month and year boundaries', () => {
+    expect(toIsoDate(addDays(new Date(2026, 2, 30), 3))).toBe('2026-04-02');
+    expect(toIsoDate(addDays(new Date(2026, 0, 2), -3))).toBe('2025-12-30');
+  });
+
+  it('startOfWeek() returns the Monday of a Monday–Sunday week', () => {
+    expect(toIsoDate(startOfWeek(new Date(2026, 2, 16)))).toBe('2026-03-16'); // Monday
+    expect(toIsoDate(startOfWeek(new Date(2026, 2, 19)))).toBe('2026-03-16'); // Thursday
+    expect(toIsoDate(startOfWeek(new Date(2026, 2, 22)))).toBe('2026-03-16'); // Sunday → previous Monday
+    expect(toIsoDate(startOfWeek(new Date(2026, 0, 1)))).toBe('2025-12-29');  // across a year
   });
 });

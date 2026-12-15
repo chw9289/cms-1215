@@ -35,4 +35,13 @@ public class LookupsController(ILookupRepository repo) : ControllerBase
     [HttpGet("job-categories")]
     public async Task<ActionResult<IEnumerable<JobCategoryLookup>>> JobCategories()
         => Ok(await repo.GetJobCategoriesAsync());
+
+    [HttpGet("training-centers")]
+    public async Task<ActionResult<IEnumerable<TrainingCenterLookup>>> TrainingCenters()
+        => Ok(await repo.GetTrainingCentersAsync());
+
+    /// <summary>PromoCode autocomplete: codes containing <paramref name="keyword"/>, newest first, at most <paramref name="take"/> (clamped to 1–100).</summary>
+    [HttpGet("promotions")]
+    public async Task<ActionResult<IEnumerable<PromotionLookup>>> Promotions([FromQuery] string? keyword, [FromQuery] int take = 20)
+        => Ok(await repo.GetPromotionsAsync(keyword, Math.Clamp(take, 1, 100)));
 }

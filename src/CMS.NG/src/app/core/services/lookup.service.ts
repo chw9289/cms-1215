@@ -41,6 +41,20 @@ export interface JobCategoryLookup {
   description: string;
 }
 
+export interface TrainingCenterLookup {
+  pkid: number;
+  name: string;
+}
+
+/** Promotion2 item for the PromoCode autocomplete; topic / description can prefill a featured item. */
+export interface PromotionLookup {
+  pkid: number;
+  promoCode: string;
+  topic: string;
+  description: string;
+}
+
+
 /** Slim lists for dropdowns: GET /api/lookups/{plural}. */
 @Injectable({ providedIn: 'root' })
 export class LookupService {
@@ -79,6 +93,18 @@ export class LookupService {
   /** Ordered by Description, then pkid. */
   jobCategories(): Observable<JobCategoryLookup[]> {
     return this.http.get<JobCategoryLookup[]>(`${this.baseUrl}/job-categories`);
+  }
+
+  /** Ordered by DisplayOrder, then pkid. */
+  trainingCenters(): Observable<TrainingCenterLookup[]> {
+    return this.http.get<TrainingCenterLookup[]>(`${this.baseUrl}/training-centers`);
+  }
+
+  /** PromoCodes containing `keyword` (all when blank), newest code first, at most `take` (server caps at 100). */
+  promotions(keyword: string, take = 20): Observable<PromotionLookup[]> {
+    return this.http.get<PromotionLookup[]>(`${this.baseUrl}/promotions`, {
+      params: { keyword: keyword.trim(), take },
+    });
   }
 }
 

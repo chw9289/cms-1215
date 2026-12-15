@@ -79,6 +79,36 @@ describe('LookupService', () => {
     req.flush(items);
   });
 
+  it('trainingCenters() GETs /lookups/training-centers', () => {
+    const items = [{ pkid: 1, name: '台北' }];
+    service.trainingCenters().subscribe((r) => expect(r).toEqual(items));
+
+    const req = http.expectOne(`${environment.apiUrl}/lookups/training-centers`);
+    expect(req.request.method).toBe('GET');
+    req.flush(items);
+  });
+
+  it('promotions() GETs /lookups/promotions with the trimmed keyword and take', () => {
+    const items = [{ pkid: 4, promoCode: '240614_MSAI', topic: 'AI', description: 'Copilot' }];
+    service.promotions('  MSAI ').subscribe((r) => expect(r).toEqual(items));
+
+    const req = http.expectOne((r) => r.url === `${environment.apiUrl}/lookups/promotions`);
+    expect(req.request.method).toBe('GET');
+    expect(req.request.params.get('keyword')).toBe('MSAI');
+    expect(req.request.params.get('take')).toBe('20');
+    req.flush(items);
+  });
+
+  it('promotions() passes a custom take', () => {
+    service.promotions('', 5).subscribe();
+
+    const req = http.expectOne((r) => r.url === `${environment.apiUrl}/lookups/promotions`);
+    expect(req.request.params.get('keyword')).toBe('');
+    expect(req.request.params.get('take')).toBe('5');
+    req.flush([]);
+  });
+
+
   it('courseLabel() shows "CourseId Title"', () => {
     expect(courseLabel({ pkid: 1, courseId: 'AZ-900', title: 'Azure 基礎' })).toBe('AZ-900 Azure 基礎');
   });

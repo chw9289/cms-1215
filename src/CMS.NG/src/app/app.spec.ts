@@ -3,6 +3,9 @@ import { provideTestingDefaults } from '@core/testing/test-providers';
 import { App } from './app';
 
 describe('App', () => {
+  const adminGroup = (el: HTMLElement) =>
+    Array.from(el.querySelectorAll<HTMLButtonElement>('.nav-group')).find((g) => g.textContent?.includes('系統管理 Admin'));
+
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [App],
@@ -20,8 +23,8 @@ describe('App', () => {
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
 
-    expect(el.querySelector('.nav-group')?.textContent).toContain('系統管理 Admin');
-    const link = el.querySelector<HTMLAnchorElement>('a.nav-item');
+    expect(adminGroup(el)).toBeDefined();
+    const link = el.querySelector<HTMLAnchorElement>('a.nav-item[href="/app-roles"]');
     expect(link?.textContent).toContain('角色 AppRole');
     expect(link?.getAttribute('href')).toBe('/app-roles');
   });
@@ -41,18 +44,28 @@ describe('App', () => {
     expect(courseLink?.textContent).toContain('課程 Course');
   });
 
+  it('renders the 首頁 Home group first, with the 上稿作業 FeaturedPromoItem menu item', () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.querySelector('.nav-group')?.textContent).toContain('首頁 Home');
+    const link = el.querySelector<HTMLAnchorElement>('a.nav-item[href="/featured-promo-items"]');
+    expect(link?.textContent).toContain('上稿作業 FeaturedPromoItem');
+  });
+
   it('collapses and expands one menu group without affecting the others', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     const adminLink = () => el.querySelector('a.nav-item[href="/app-roles"]');
 
-    el.querySelector<HTMLButtonElement>('.nav-group')!.click();
+    adminGroup(el)!.click();
     fixture.detectChanges();
     expect(adminLink()).toBeNull();
     expect(el.querySelector('a.nav-item[href="/partners"]')).not.toBeNull();
 
-    el.querySelector<HTMLButtonElement>('.nav-group')!.click();
+    adminGroup(el)!.click();
     fixture.detectChanges();
     expect(adminLink()).not.toBeNull();
   });

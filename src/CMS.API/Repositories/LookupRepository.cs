@@ -59,4 +59,29 @@ public class LookupRepository(IDbConnectionFactory db) : ILookupRepository
         return await conn.QueryAsync<JobCategoryLookup>(
             "SELECT pkid AS Pkid, Description FROM JobCategory ORDER BY Description, pkid");
     }
+
+    public async Task<IEnumerable<TrainingCenterLookup>> GetTrainingCentersAsync()
+    {
+        using var conn = db.CreateConnection();
+        return await conn.QueryAsync<TrainingCenterLookup>(
+            "SELECT pkid AS Pkid, Name FROM TrainingCenter ORDER BY DisplayOrder, pkid");
+    }
+
+    /// <summary>Newest code first (codes start with a date, e.g. 20251204_SkillTrainAI).</summary>
+    public async Task<IEnumerable<PromotionLookup>> GetPromotionsAsync(string? keyword, int take)
+    {
+        var kw = keyword?.Trim();
+        var where = string.IsNullOrEmpty(kw) ? "" : @"WHERE PromoCode LIKE @pattern ESCAPE '\'";
+        using var conn = db.CreateConnection();
+        return await conn.QueryAsync<PromotionLookup>($"""
+            SELECT TOP (@take) pkid AS Pkid, PromoCode, Topic, Description
+            FROM Promotion2
+            {where}
+            ORDER BY PromoCode DESC, pkid DESC
+            """, new { take, pattern = $"%{EscapeLike(kw)}%" });
+    }
+
+    /// <summary>Makes LIKE wildcards in user input literal (PromoCodes contain '_').</summary>
+    private static string EscapeLike(string? s)
+        => (s ?? "").Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_").Replace("[", @"\[");
 }

@@ -31,3 +31,13 @@ export function today(): Date {
   const now = new Date();
   return new Date(now.getFullYear(), now.getMonth(), now.getDate());
 }
+
+/** Same time of day `days` later (negative = earlier); calendar-based, so DST-safe. */
+export function addDays(d: Date, days: number): Date {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + days);
+}
+
+/** Monday (local midnight) of the Monday–Sunday week containing `d`. */
+export function startOfWeek(d: Date): Date {
+  return addDays(d, -((d.getDay() + 6) % 7));
+}
