@@ -6,10 +6,11 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace CMS.API.Tests.Infrastructure;
 
-/// <summary>Hosts the real API pipeline with the database-backed repository swapped for an in-memory fake.</summary>
+/// <summary>Hosts the real API pipeline with the database-backed repositories swapped for in-memory fakes.</summary>
 public class CmsApiFactory : WebApplicationFactory<Program>
 {
     public FakeAppRoleRepository AppRoles { get; } = new();
+    public FakePublishStatusRepository PublishStatuses { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -18,6 +19,10 @@ public class CmsApiFactory : WebApplicationFactory<Program>
         {
             services.RemoveAll<IAppRoleRepository>();
             services.AddSingleton<IAppRoleRepository>(AppRoles);
+            services.RemoveAll<IPublishStatusRepository>();
+            services.AddSingleton<IPublishStatusRepository>(PublishStatuses);
+            services.RemoveAll<ILookupRepository>();
+            services.AddSingleton<ILookupRepository>(new FakeLookupRepository(PublishStatuses));
         });
     }
 }

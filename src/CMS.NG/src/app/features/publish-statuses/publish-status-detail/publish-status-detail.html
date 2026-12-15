@@ -1,0 +1,35 @@
+<header class="page-header">
+  <div class="title">
+    <h1>發布狀態明細</h1>
+    @if (status(); as s) {
+      <span class="subtitle">{{ s.description }}</span>
+    }
+  </div>
+  <div class="actions">
+    <p-button label="返回" icon="pi pi-arrow-left" severity="secondary" data-testid="back-btn" (onClick)="back()" />
+    @if (status()) {
+      <p-button label="刪除" icon="pi pi-trash" severity="danger" [outlined]="true" data-testid="delete-btn" (onClick)="remove()" />
+      <p-button label="編輯" icon="pi pi-pencil" severity="success" data-testid="edit-btn" (onClick)="edit()" />
+    }
+  </div>
+</header>
+
+@if (loading()) {
+  <section class="page-card muted">載入中…</section>
+} @else if (notFound()) {
+  <section class="page-card muted" data-testid="not-found">找不到資料</section>
+} @else if (status(); as s) {
+  <section class="page-card">
+    <h2>發布狀態資料</h2>
+    <dl class="detail-grid">
+      <dt>主代碼</dt><dd data-testid="pkid">{{ s.pkid }}</dd>
+      <dt>狀態說明</dt><dd data-testid="description">{{ s.description }}</dd>
+      <dt>草稿</dt>
+      <dd data-testid="isDraft"><p-tag [value]="s.isDraft ? '是' : '否'" [severity]="s.isDraft ? 'success' : 'secondary'" /></dd>
+      <dt>已發布</dt>
+      <dd data-testid="isPublished"><p-tag [value]="s.isPublished ? '是' : '否'" [severity]="s.isPublished ? 'success' : 'secondary'" /></dd>
+      <dt>已停用</dt>
+      <dd data-testid="isDiscontinued"><p-tag [value]="s.isDiscontinued ? '是' : '否'" [severity]="s.isDiscontinued ? 'success' : 'secondary'" /></dd>
+    </dl>
+  </section>
+}

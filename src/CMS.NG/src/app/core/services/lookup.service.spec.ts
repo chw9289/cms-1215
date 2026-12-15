@@ -25,6 +25,15 @@ describe('LookupService', () => {
     req.flush(users);
   });
 
+  it('publishStatuses() GETs /lookups/publish-statuses', () => {
+    const items = [{ pkid: 1, description: '草稿' }];
+    service.publishStatuses().subscribe((r) => expect(r).toEqual(items));
+
+    const req = http.expectOne(`${environment.apiUrl}/lookups/publish-statuses`);
+    expect(req.request.method).toBe('GET');
+    req.flush(items);
+  });
+
   it('appUserLabel() shows "UserName (UserId)", or just the id when they match', () => {
     expect(appUserLabel({ pkid: 1, userId: 'miles@uuu.com.tw', userName: 'Miles Sun' })).toBe('Miles Sun (miles@uuu.com.tw)');
     expect(appUserLabel({ pkid: 2, userId: 'helen', userName: 'helen' })).toBe('helen');

@@ -8,6 +8,7 @@ import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule, TablePageEvent } from 'primeng/table';
 import { TooltipModule } from 'primeng/tooltip';
+import { escapeHtml } from '@core/utils/html';
 import { sessionState } from '@core/utils/session-state';
 import { AppRole, AppRoleQuery } from '../app-role.model';
 import { AppRoleService } from '../app-role.service';
@@ -139,8 +140,4 @@ function normalize(f: AppRoleQuery): AppRoleQuery {
     permissionLevelFrom: f.permissionLevelFrom ?? null,
     permissionLevelTo: f.permissionLevelTo ?? null,
   };
-}
-
-export function escapeHtml(s: string): string {
-  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }

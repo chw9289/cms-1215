@@ -1,0 +1,45 @@
+<form [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <header class="page-header">
+    <div class="title"><h1>{{ isEdit() ? '編輯發布狀態' : '新增發布狀態' }}</h1></div>
+    <div class="actions">
+      <p-button label="取消" icon="pi pi-times" severity="secondary" data-testid="cancel-btn" (onClick)="cancel()" />
+      <p-button label="儲存" icon="pi pi-check" severity="success" type="submit" data-testid="save-btn"
+                [loading]="saving()" [disabled]="loading()" />
+    </div>
+  </header>
+
+  <section class="page-card">
+    <h2>發布狀態資料</h2>
+
+    <div class="form-field">
+      <label for="pkid">主代碼<span class="required">*</span></label>
+      <p-inputnumber inputId="pkid" formControlName="pkid" [useGrouping]="false" [fluid]="true"
+                     [min]="pkidMin" [max]="pkidMax" placeholder="0 – 255" />
+      @if (isEdit()) {
+        <small class="hint">主代碼建立後不可修改</small>
+      } @else {
+        <small class="hint">請自行指定 {{ pkidMin }}–{{ pkidMax }} 之間未使用的數字</small>
+      }
+      @if (isInvalid('pkid')) {
+        <small class="error" data-testid="pkid-error">請輸入 {{ pkidMin }}–{{ pkidMax }} 之間的主代碼</small>
+      }
+    </div>
+
+    <div class="form-field">
+      <label for="description">狀態說明<span class="required">*</span></label>
+      <input pInputText id="description" formControlName="description" maxlength="50" placeholder="請輸入狀態說明" />
+      @if (isInvalid('description')) {
+        <small class="error" data-testid="description-error">請輸入狀態說明</small>
+      }
+    </div>
+
+    <div class="form-field">
+      <span class="field-label">狀態旗標</span>
+      <div class="flags">
+        <label class="flag"><p-checkbox inputId="isDraft" formControlName="isDraft" [binary]="true" /> 草稿</label>
+        <label class="flag"><p-checkbox inputId="isPublished" formControlName="isPublished" [binary]="true" /> 已發布</label>
+        <label class="flag"><p-checkbox inputId="isDiscontinued" formControlName="isDiscontinued" [binary]="true" /> 已停用</label>
+      </div>
+    </div>
+  </section>
+</form>
