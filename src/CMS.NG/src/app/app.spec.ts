@@ -35,6 +35,8 @@ describe('App', () => {
     expect(groups).toContain('課程管理 Course');
     const link = el.querySelector<HTMLAnchorElement>('a.nav-item[href="/partners"]');
     expect(link?.textContent).toContain('合作廠商 Partner');
+    const groupLink = el.querySelector<HTMLAnchorElement>('a.nav-item[href="/course-groups"]');
+    expect(groupLink?.textContent).toContain('課程群組 Course Group');
   });
 
   it('collapses and expands one menu group without affecting the others', () => {

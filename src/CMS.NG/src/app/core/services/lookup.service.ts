@@ -19,6 +19,11 @@ export interface PartnerLookup {
   name: string;
 }
 
+export interface CourseGroupLookup {
+  pkid: number;
+  description: string;
+}
+
 /** Slim lists for dropdowns: GET /api/lookups/{plural}. */
 @Injectable({ providedIn: 'root' })
 export class LookupService {
@@ -37,6 +42,11 @@ export class LookupService {
   /** Ordered by DisplayOrder, then pkid. */
   partners(): Observable<PartnerLookup[]> {
     return this.http.get<PartnerLookup[]>(`${this.baseUrl}/partners`);
+  }
+
+  /** Ordered by Description, then pkid. */
+  courseGroups(): Observable<CourseGroupLookup[]> {
+    return this.http.get<CourseGroupLookup[]>(`${this.baseUrl}/course-groups`);
   }
 }
 
