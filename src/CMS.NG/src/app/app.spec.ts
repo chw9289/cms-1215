@@ -26,17 +26,30 @@ describe('App', () => {
     expect(link?.getAttribute('href')).toBe('/app-roles');
   });
 
-  it('collapses and expands the menu group', () => {
+  it('renders the 課程管理 Course group with the 合作廠商 Partner menu item', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
 
-    el.querySelector<HTMLButtonElement>('.nav-group')!.click();
+    const groups = Array.from(el.querySelectorAll('.nav-group')).map((g) => g.textContent?.trim());
+    expect(groups).toContain('課程管理 Course');
+    const link = el.querySelector<HTMLAnchorElement>('a.nav-item[href="/partners"]');
+    expect(link?.textContent).toContain('合作廠商 Partner');
+  });
+
+  it('collapses and expands one menu group without affecting the others', () => {
+    const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    expect(el.querySelector('a.nav-item')).toBeNull();
+    const el = fixture.nativeElement as HTMLElement;
+    const adminLink = () => el.querySelector('a.nav-item[href="/app-roles"]');
 
     el.querySelector<HTMLButtonElement>('.nav-group')!.click();
     fixture.detectChanges();
-    expect(el.querySelector('a.nav-item')).not.toBeNull();
+    expect(adminLink()).toBeNull();
+    expect(el.querySelector('a.nav-item[href="/partners"]')).not.toBeNull();
+
+    el.querySelector<HTMLButtonElement>('.nav-group')!.click();
+    fixture.detectChanges();
+    expect(adminLink()).not.toBeNull();
   });
 });

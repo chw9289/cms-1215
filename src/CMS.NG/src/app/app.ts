@@ -35,6 +35,12 @@ export class App {
         { label: '發布狀態 PublishStatus', icon: 'pi pi-flag', route: '/publish-statuses' },
       ],
     },
+    {
+      label: '課程管理 Course',
+      icon: 'pi pi-book',
+      expanded: true,
+      items: [{ label: '合作廠商 Partner', icon: 'pi pi-building', route: '/partners' }],
+    },
   ]);
 
   protected toggleSidebar(): void {

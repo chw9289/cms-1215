@@ -14,6 +14,11 @@ export interface PublishStatusLookup {
   description: string;
 }
 
+export interface PartnerLookup {
+  pkid: number;
+  name: string;
+}
+
 /** Slim lists for dropdowns: GET /api/lookups/{plural}. */
 @Injectable({ providedIn: 'root' })
 export class LookupService {
@@ -27,6 +32,11 @@ export class LookupService {
   /** Ordered by pkid. */
   publishStatuses(): Observable<PublishStatusLookup[]> {
     return this.http.get<PublishStatusLookup[]>(`${this.baseUrl}/publish-statuses`);
+  }
+
+  /** Ordered by DisplayOrder, then pkid. */
+  partners(): Observable<PartnerLookup[]> {
+    return this.http.get<PartnerLookup[]>(`${this.baseUrl}/partners`);
   }
 }
 

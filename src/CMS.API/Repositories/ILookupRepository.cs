@@ -6,4 +6,5 @@ public interface ILookupRepository
 {
     Task<IEnumerable<AppUserLookup>> GetAppUsersAsync();
     Task<IEnumerable<PublishStatusLookup>> GetPublishStatusesAsync();
+    Task<IEnumerable<PartnerLookup>> GetPartnersAsync();
 }

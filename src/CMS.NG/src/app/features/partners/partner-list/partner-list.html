@@ -1,0 +1,71 @@
+<header class="page-header">
+  <div class="title">
+    <h1>合作廠商 Partner</h1>
+    <span class="subtitle">課程與認證的合作原廠</span>
+  </div>
+  <div class="actions">
+    <p-button label="搜尋條件" icon="pi pi-filter" severity="secondary" data-testid="filter-btn"
+              [badge]="activeFilterCount() ? '' + activeFilterCount() : undefined"
+              (onClick)="filterVisible.set(true)" />
+    <p-button label="新增" icon="pi pi-plus" severity="success" data-testid="add-btn" (onClick)="add()" />
+  </div>
+</header>
+
+<section class="page-card flush">
+  <p-table [value]="partners()" dataKey="pkid" [loading]="loading()"
+           [paginator]="true" paginatorPosition="top" [first]="first" [rows]="rows"
+           [rowsPerPageOptions]="[10, 20, 50, 100]" [showCurrentPageReport]="true"
+           currentPageReportTemplate="{first}–{last} 筆，共 {totalRecords} 筆"
+           [sortField]="sortField" [sortOrder]="sortOrder"
+           (onPage)="onPage($event)" (onSort)="onSort($event)">
+    <ng-template #header>
+      <tr>
+        <th pSortableColumn="pkid" style="width: 7rem">主代碼 <p-sortIcon field="pkid" /></th>
+        <th pSortableColumn="name">廠商名稱 <p-sortIcon field="name" /></th>
+        <th pSortableColumn="appKey">關鍵字 <p-sortIcon field="appKey" /></th>
+        <th pSortableColumn="nameOnPartnerMenu">選單顯示名稱 <p-sortIcon field="nameOnPartnerMenu" /></th>
+        <th pSortableColumn="nameOnCourseDetailPage">課程頁顯示名稱 <p-sortIcon field="nameOnCourseDetailPage" /></th>
+        <th pSortableColumn="displayOrder" class="col-num" style="width: 8rem">顯示順序 <p-sortIcon field="displayOrder" /></th>
+        <th pSortableColumn="imageFilename">圖檔名稱 <p-sortIcon field="imageFilename" /></th>
+        <th class="col-actions">操作</th>
+      </tr>
+    </ng-template>
+    <ng-template #body let-p>
+      <tr data-testid="partner-row">
+        <td>{{ p.pkid }}</td>
+        <td>{{ p.name }}</td>
+        <td>{{ p.appKey }}</td>
+        <td>{{ p.nameOnPartnerMenu }}</td>
+        <td>{{ p.nameOnCourseDetailPage }}</td>
+        <td class="col-num">{{ p.displayOrder }}</td>
+        <td>{{ p.imageFilename }}</td>
+        <td class="col-actions">
+          <p-button icon="pi pi-eye" [text]="true" [rounded]="true" severity="secondary"
+                    pTooltip="檢視" tooltipPosition="top" ariaLabel="檢視" data-testid="view-btn" (onClick)="view(p)" />
+          <p-button icon="pi pi-pencil" [text]="true" [rounded]="true" severity="info"
+                    pTooltip="編輯" tooltipPosition="top" ariaLabel="編輯" data-testid="edit-btn" (onClick)="edit(p)" />
+          <p-button icon="pi pi-trash" [text]="true" [rounded]="true" severity="danger"
+                    pTooltip="刪除" tooltipPosition="top" ariaLabel="刪除" data-testid="delete-btn" (onClick)="remove(p)" />
+        </td>
+      </tr>
+    </ng-template>
+    <ng-template #emptymessage>
+      <tr><td colspan="8" class="empty">查無資料</td></tr>
+    </ng-template>
+  </p-table>
+</section>
+
+<p-drawer [visible]="filterVisible()" (visibleChange)="filterVisible.set($event)"
+          position="right" header="搜尋條件" [style]="{ width: '24rem' }">
+  <form id="partner-filter-form" (ngSubmit)="search()">
+    <div class="form-field">
+      <label for="f-keyword">關鍵字</label>
+      <input pInputText id="f-keyword" name="keyword" [(ngModel)]="filters.keyword"
+             placeholder="廠商名稱、關鍵字、顯示名稱、圖檔名稱" />
+    </div>
+    <div class="drawer-actions">
+      <p-button label="清除" icon="pi pi-times" severity="secondary" [outlined]="true" data-testid="clear-btn" (onClick)="clearFilters()" />
+      <p-button label="查詢" icon="pi pi-search" type="submit" data-testid="search-btn" />
+    </div>
+  </form>
+</p-drawer>

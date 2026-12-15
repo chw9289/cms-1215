@@ -3,8 +3,8 @@ using CMS.API.Repositories;
 
 namespace CMS.API.Tests.Infrastructure;
 
-/// <summary>In-memory ILookupRepository; publish statuses are read from the shared fake repository.</summary>
-public class FakeLookupRepository(FakePublishStatusRepository publishStatuses) : ILookupRepository
+/// <summary>In-memory ILookupRepository; publish statuses and partners are read from the shared fake repositories.</summary>
+public class FakeLookupRepository(FakePublishStatusRepository publishStatuses, FakePartnerRepository partners) : ILookupRepository
 {
     public Task<IEnumerable<AppUserLookup>> GetAppUsersAsync()
         => Task.FromResult<IEnumerable<AppUserLookup>>(
@@ -16,5 +16,10 @@ public class FakeLookupRepository(FakePublishStatusRepository publishStatuses) :
     public async Task<IEnumerable<PublishStatusLookup>> GetPublishStatusesAsync()
         => (await publishStatuses.GetAllAsync())
             .Select(s => new PublishStatusLookup { Pkid = s.Pkid, Description = s.Description })
+            .ToList();
+
+    public async Task<IEnumerable<PartnerLookup>> GetPartnersAsync()
+        => (await partners.GetAllAsync())
+            .Select(p => new PartnerLookup { Pkid = p.Pkid, Name = p.Name })
             .ToList();
 }

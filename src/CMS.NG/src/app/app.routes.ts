@@ -56,5 +56,30 @@ export const routes: Routes = [
       },
     ],
   },
+  {
+    path: 'partners',
+    children: [
+      {
+        path: '',
+        title: '合作廠商 Partner',
+        loadComponent: () => import('@features/partners/partner-list/partner-list').then((m) => m.PartnerList),
+      },
+      {
+        path: 'new',
+        title: '新增合作廠商',
+        loadComponent: () => import('@features/partners/partner-form/partner-form').then((m) => m.PartnerForm),
+      },
+      {
+        path: ':id',
+        title: '合作廠商明細',
+        loadComponent: () => import('@features/partners/partner-detail/partner-detail').then((m) => m.PartnerDetail),
+      },
+      {
+        path: ':id/edit',
+        title: '編輯合作廠商',
+        loadComponent: () => import('@features/partners/partner-form/partner-form').then((m) => m.PartnerForm),
+      },
+    ],
+  },
   { path: '**', redirectTo: 'app-roles' },
 ];
