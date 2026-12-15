@@ -1,0 +1,147 @@
+<header class="page-header">
+  <div class="title">
+    <h1>課程 Course</h1>
+    <span class="subtitle">訓練課程主檔</span>
+  </div>
+  <div class="actions">
+    <p-button label="搜尋條件" icon="pi pi-filter" severity="secondary" data-testid="filter-btn"
+              [badge]="activeFilterCount() ? '' + activeFilterCount() : undefined"
+              (onClick)="filterVisible.set(true)" />
+    <p-button label="新增" icon="pi pi-plus" severity="success" data-testid="add-btn" (onClick)="add()" />
+  </div>
+</header>
+
+<section class="page-card flush">
+  <p-table [value]="courses()" dataKey="pkid" [loading]="loading()" [scrollable]="true"
+           [tableStyle]="{ 'min-width': '110rem' }"
+           [paginator]="true" paginatorPosition="top" [first]="first" [rows]="rows"
+           [rowsPerPageOptions]="[10, 20, 50, 100]" [showCurrentPageReport]="true"
+           currentPageReportTemplate="{first}–{last} 筆，共 {totalRecords} 筆"
+           [sortField]="sortField" [sortOrder]="sortOrder"
+           (onPage)="onPage($event)" (onSort)="onSort($event)">
+    <ng-template #header>
+      <tr>
+        <th pSortableColumn="pkid" style="width: 6rem">主代碼 <p-sortIcon field="pkid" /></th>
+        <th pSortableColumn="displayOrder" class="col-num" style="width: 7rem">顯示順序 <p-sortIcon field="displayOrder" /></th>
+        <th pSortableColumn="courseId">簡介代碼 <p-sortIcon field="courseId" /></th>
+        <th pSortableColumn="prodCourseId">科目代碼 <p-sortIcon field="prodCourseId" /></th>
+        <th pSortableColumn="title" style="min-width: 16rem">課程名稱 <p-sortIcon field="title" /></th>
+        <th pSortableColumn="partner.name">原廠 <p-sortIcon field="partner.name" /></th>
+        <th pSortableColumn="courseGroup.description">課程群組 <p-sortIcon field="courseGroup.description" /></th>
+        <th pSortableColumn="publishStatus.description">上架狀態 <p-sortIcon field="publishStatus.description" /></th>
+        <th pSortableColumn="scheduleOn">上架日期 <p-sortIcon field="scheduleOn" /></th>
+        <th pSortableColumn="scheduleOff">下架日期 <p-sortIcon field="scheduleOff" /></th>
+        <th pSortableColumn="hour" class="col-right">時數 <p-sortIcon field="hour" /></th>
+        <th pSortableColumn="listPrice" class="col-right">定價 <p-sortIcon field="listPrice" /></th>
+        <th pSortableColumn="learningCredit" class="col-right">點數 <p-sortIcon field="learningCredit" /></th>
+        <th pSortableColumn="canRepeat" class="col-num">允許重聽 <p-sortIcon field="canRepeat" /></th>
+        <th class="col-actions" alignFrozen="right" pFrozenColumn>操作</th>
+      </tr>
+    </ng-template>
+    <ng-template #body let-c>
+      <tr data-testid="course-row">
+        <td>{{ c.pkid }}</td>
+        <td class="col-num">{{ c.displayOrder }}</td>
+        <td class="nowrap">{{ c.courseId }}</td>
+        <td class="nowrap">{{ c.prodCourseId }}</td>
+        <td>{{ c.title }}</td>
+        <td class="nowrap">
+          <a [routerLink]="['/partners', c.partnerPkid]" data-testid="partner-link">{{ c.partner?.name }}</a>
+        </td>
+        <td class="nowrap">
+          @if (c.courseGroup) {
+            <a [routerLink]="['/course-groups', c.courseGroupPkid]" data-testid="course-group-link">{{ c.courseGroup.description }}</a>
+          } @else {
+            <span class="muted">—</span>
+          }
+        </td>
+        <td class="nowrap">
+          <a [routerLink]="['/publish-statuses', c.publishStatusPkid]" data-testid="publish-status-link">{{ c.publishStatus?.description }}</a>
+        </td>
+        <td class="nowrap">{{ c.scheduleOn }}</td>
+        <td class="nowrap">{{ c.scheduleOff }}</td>
+        <td class="col-right">{{ c.hour }}</td>
+        <td class="col-right">{{ c.listPrice | number: '1.0-0' }}</td>
+        <td class="col-right">{{ c.learningCredit | number: '1.0-1' }}</td>
+        <td class="col-num"><ng-container *ngTemplateOutlet="flag; context: { $implicit: c.canRepeat }" /></td>
+        <td class="col-actions" alignFrozen="right" pFrozenColumn>
+          <p-button icon="pi pi-eye" [text]="true" [rounded]="true" severity="secondary"
+                    pTooltip="檢視" tooltipPosition="top" ariaLabel="檢視" data-testid="view-btn" (onClick)="view(c)" />
+          <p-button icon="pi pi-pencil" [text]="true" [rounded]="true" severity="info"
+                    pTooltip="編輯" tooltipPosition="top" ariaLabel="編輯" data-testid="edit-btn" (onClick)="edit(c)" />
+          <p-button icon="pi pi-trash" [text]="true" [rounded]="true" severity="danger"
+                    pTooltip="刪除" tooltipPosition="top" ariaLabel="刪除" data-testid="delete-btn" (onClick)="remove(c)" />
+        </td>
+      </tr>
+    </ng-template>
+    <ng-template #emptymessage>
+      <tr><td colspan="15" class="empty">查無資料</td></tr>
+    </ng-template>
+  </p-table>
+</section>
+
+<ng-template #flag let-on>
+  @if (on) {
+    <i class="pi pi-check flag-on" aria-label="是" data-testid="flag-on"></i>
+  } @else {
+    <i class="pi pi-minus flag-off" aria-label="否"></i>
+  }
+</ng-template>
+
+<p-drawer [visible]="filterVisible()" (visibleChange)="filterVisible.set($event)"
+          position="right" header="搜尋條件" [style]="{ width: '26rem' }">
+  <form id="course-filter-form" (ngSubmit)="search()">
+    <div class="form-field">
+      <label for="f-keyword">關鍵字</label>
+      <input pInputText id="f-keyword" name="keyword" [(ngModel)]="filters.keyword"
+             placeholder="課程名稱、原廠課程名稱、簡介代碼、科目代碼、友善網址" />
+    </div>
+    <div class="form-field">
+      <label for="f-partner">原廠</label>
+      <p-select inputId="f-partner" name="partnerPkid" [(ngModel)]="filters.partnerPkid" [options]="partners()"
+                optionLabel="name" optionValue="pkid" [filter]="partners().length >= 10" [showClear]="true"
+                placeholder="全部" appendTo="body" [fluid]="true" />
+    </div>
+    <div class="form-field">
+      <label for="f-courseGroup">課程群組</label>
+      <p-select inputId="f-courseGroup" name="courseGroupPkid" [(ngModel)]="filters.courseGroupPkid" [options]="courseGroups()"
+                optionLabel="description" optionValue="pkid" [filter]="courseGroups().length >= 10" [showClear]="true"
+                placeholder="全部" appendTo="body" [fluid]="true" />
+    </div>
+    <div class="form-field">
+      <label for="f-publishStatus">上架狀態</label>
+      <p-select inputId="f-publishStatus" name="publishStatusPkid" [(ngModel)]="filters.publishStatusPkid" [options]="publishStatuses()"
+                optionLabel="description" optionValue="pkid" [filter]="publishStatuses().length >= 10" [showClear]="true"
+                placeholder="全部" appendTo="body" [fluid]="true" />
+    </div>
+    <div class="form-field">
+      <label for="f-canRepeat">允許重聽</label>
+      <p-select inputId="f-canRepeat" name="canRepeat" [(ngModel)]="filters.canRepeat" [options]="boolOptions"
+                optionLabel="label" optionValue="value" [showClear]="true" placeholder="全部" appendTo="body" [fluid]="true" />
+    </div>
+    <div class="form-field">
+      <label for="f-scheduleOnFrom">上架日期</label>
+      <div class="range">
+        <p-datepicker inputId="f-scheduleOnFrom" name="scheduleOnFrom" [(ngModel)]="filters.scheduleOnFrom"
+                      dateFormat="yy-mm-dd" placeholder="起" [showClear]="true" appendTo="body" />
+        <span class="range-sep">～</span>
+        <p-datepicker inputId="f-scheduleOnTo" name="scheduleOnTo" [(ngModel)]="filters.scheduleOnTo"
+                      dateFormat="yy-mm-dd" placeholder="迄" [showClear]="true" appendTo="body" />
+      </div>
+    </div>
+    <div class="form-field">
+      <label for="f-scheduleOffFrom">下架日期</label>
+      <div class="range">
+        <p-datepicker inputId="f-scheduleOffFrom" name="scheduleOffFrom" [(ngModel)]="filters.scheduleOffFrom"
+                      dateFormat="yy-mm-dd" placeholder="起" [showClear]="true" appendTo="body" />
+        <span class="range-sep">～</span>
+        <p-datepicker inputId="f-scheduleOffTo" name="scheduleOffTo" [(ngModel)]="filters.scheduleOffTo"
+                      dateFormat="yy-mm-dd" placeholder="迄" [showClear]="true" appendTo="body" />
+      </div>
+    </div>
+    <div class="drawer-actions">
+      <p-button label="清除" icon="pi pi-times" severity="secondary" [outlined]="true" data-testid="clear-btn" (onClick)="clearFilters()" />
+      <p-button label="查詢" icon="pi pi-search" type="submit" data-testid="search-btn" />
+    </div>
+  </form>
+</p-drawer>

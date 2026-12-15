@@ -79,6 +79,14 @@ describe('PartnerDetail', () => {
     expect(el.querySelector('[data-testid="delete-btn"]')).toBeNull();
   });
 
+  it('查看課程 opens the course list filtered by this record', async () => {
+    await create('3');
+
+    clickPButton(el, 'courses-btn');
+
+    expect(router.navigate).toHaveBeenCalledWith(['/courses'], { queryParams: { partnerPkid: 3 } });
+  });
+
   it('navigates back to the list and to the edit page', async () => {
     await create('3');
 

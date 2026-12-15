@@ -41,6 +41,11 @@ export class CourseGroupDetail implements OnInit {
     this.router.navigate(['/course-groups']);
   }
 
+  /** 查看課程 — Course list filtered by this record. */
+  protected courses(): void {
+    this.router.navigate(['/courses'], { queryParams: { courseGroupPkid: +this.id() } });
+  }
+
   protected edit(): void {
     this.router.navigate(['/course-groups', this.id(), 'edit']);
   }

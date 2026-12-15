@@ -1,0 +1,15 @@
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
+  column-gap: 1.5rem;
+}
+
+.full { grid-column: 1 / -1; }
+
+.flag { margin-top: 0.4rem; }
+
+/* Wrap selected chips onto multiple lines instead of truncating. */
+:host ::ng-deep .p-multiselect-label {
+  flex-wrap: wrap;
+  white-space: normal;
+}

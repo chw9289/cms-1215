@@ -40,6 +40,7 @@ export class App {
       icon: 'pi pi-book',
       expanded: true,
       items: [
+        { label: '課程 Course', icon: 'pi pi-graduation-cap', route: '/courses' },
         { label: '合作廠商 Partner', icon: 'pi pi-building', route: '/partners' },
         { label: '課程群組 Course Group', icon: 'pi pi-sitemap', route: '/course-groups' },
       ],

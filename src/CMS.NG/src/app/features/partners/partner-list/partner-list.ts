@@ -109,6 +109,11 @@ export class PartnerList implements OnInit {
     this.router.navigate(['/partners', p.pkid]);
   }
 
+  /** 查看課程 — Course list filtered by this row. */
+  protected courses(x: { pkid: number }): void {
+    this.router.navigate(['/courses'], { queryParams: { partnerPkid: x.pkid } });
+  }
+
   protected edit(p: Partner): void {
     this.router.navigate(['/partners', p.pkid, 'edit']);
   }

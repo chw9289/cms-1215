@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { environment } from '@env/environment';
-import { LookupService, appUserLabel } from './lookup.service';
+import { LookupService, appUserLabel, certificationLabel, courseLabel } from './lookup.service';
 
 describe('LookupService', () => {
   let service: LookupService;
@@ -50,6 +50,42 @@ describe('LookupService', () => {
     const req = http.expectOne(`${environment.apiUrl}/lookups/course-groups`);
     expect(req.request.method).toBe('GET');
     req.flush(items);
+  });
+
+  it('courses() GETs /lookups/courses', () => {
+    const items = [{ pkid: 1, courseId: 'AZ-900', title: 'Azure' }];
+    service.courses().subscribe((r) => expect(r).toEqual(items));
+
+    const req = http.expectOne(`${environment.apiUrl}/lookups/courses`);
+    expect(req.request.method).toBe('GET');
+    req.flush(items);
+  });
+
+  it('certifications() GETs /lookups/certifications', () => {
+    const items = [{ pkid: 3, title: 'CCNA', partnerName: 'Cisco' }];
+    service.certifications().subscribe((r) => expect(r).toEqual(items));
+
+    const req = http.expectOne(`${environment.apiUrl}/lookups/certifications`);
+    expect(req.request.method).toBe('GET');
+    req.flush(items);
+  });
+
+  it('jobCategories() GETs /lookups/job-categories', () => {
+    const items = [{ pkid: 1, description: '雲端工程' }];
+    service.jobCategories().subscribe((r) => expect(r).toEqual(items));
+
+    const req = http.expectOne(`${environment.apiUrl}/lookups/job-categories`);
+    expect(req.request.method).toBe('GET');
+    req.flush(items);
+  });
+
+  it('courseLabel() shows "CourseId Title"', () => {
+    expect(courseLabel({ pkid: 1, courseId: 'AZ-900', title: 'Azure 基礎' })).toBe('AZ-900 Azure 基礎');
+  });
+
+  it('certificationLabel() appends the partner name when known', () => {
+    expect(certificationLabel({ pkid: 1, title: 'CCNA', partnerName: 'Cisco' })).toBe('CCNA（Cisco）');
+    expect(certificationLabel({ pkid: 2, title: 'X', partnerName: '' })).toBe('X');
   });
 
   it('appUserLabel() shows "UserName (UserId)", or just the id when they match', () => {

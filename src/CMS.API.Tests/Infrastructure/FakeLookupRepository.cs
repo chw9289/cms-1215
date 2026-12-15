@@ -3,10 +3,26 @@ using CMS.API.Repositories;
 
 namespace CMS.API.Tests.Infrastructure;
 
-/// <summary>In-memory ILookupRepository; publish statuses, partners and course groups are read from the shared fake repositories.</summary>
+/// <summary>In-memory ILookupRepository; publish statuses, partners, course groups and courses are read from the
+/// shared fake repositories. Certifications and job categories are fixed seed data.</summary>
 public class FakeLookupRepository(FakePublishStatusRepository publishStatuses, FakePartnerRepository partners,
-    FakeCourseGroupRepository courseGroups) : ILookupRepository
+    FakeCourseGroupRepository courseGroups, FakeCourseRepository courses) : ILookupRepository
 {
+    /// <summary>Seed: already ordered by partner DisplayOrder (Cisco 10, Microsoft 20), then Title.</summary>
+    public static readonly IReadOnlyList<CertificationLookup> Certifications =
+    [
+        new() { Pkid = 3, Title = "CCNA", PartnerName = "Cisco" },
+        new() { Pkid = 1, Title = "Azure Fundamentals", PartnerName = "Microsoft" },
+        new() { Pkid = 2, Title = "Azure Solutions Architect", PartnerName = "Microsoft" },
+    ];
+
+    /// <summary>Seed: ordered by Description.</summary>
+    public static readonly IReadOnlyList<JobCategoryLookup> JobCategories =
+    [
+        new() { Pkid = 2, Description = "系統管理" },
+        new() { Pkid = 1, Description = "雲端工程" },
+    ];
+
     public Task<IEnumerable<AppUserLookup>> GetAppUsersAsync()
         => Task.FromResult<IEnumerable<AppUserLookup>>(
         [
@@ -29,4 +45,16 @@ public class FakeLookupRepository(FakePublishStatusRepository publishStatuses, F
             .OrderBy(g => g.Description, StringComparer.Ordinal).ThenBy(g => g.Pkid)
             .Select(g => new CourseGroupLookup { Pkid = g.Pkid, Description = g.Description })
             .ToList();
+
+    public async Task<IEnumerable<CourseLookup>> GetCoursesAsync()
+        => (await courses.GetAllAsync())
+            .OrderBy(c => c.CourseId, StringComparer.Ordinal).ThenBy(c => c.Pkid)
+            .Select(c => new CourseLookup { Pkid = c.Pkid, CourseId = c.CourseId, Title = c.Title })
+            .ToList();
+
+    public Task<IEnumerable<CertificationLookup>> GetCertificationsAsync()
+        => Task.FromResult<IEnumerable<CertificationLookup>>(Certifications.ToList());
+
+    public Task<IEnumerable<JobCategoryLookup>> GetJobCategoriesAsync()
+        => Task.FromResult<IEnumerable<JobCategoryLookup>>(JobCategories.ToList());
 }

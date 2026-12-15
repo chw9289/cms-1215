@@ -27,6 +27,7 @@
         <th pSortableColumn="nameOnCourseDetailPage">課程頁顯示名稱 <p-sortIcon field="nameOnCourseDetailPage" /></th>
         <th pSortableColumn="displayOrder" class="col-num" style="width: 8rem">顯示順序 <p-sortIcon field="displayOrder" /></th>
         <th pSortableColumn="imageFilename">圖檔名稱 <p-sortIcon field="imageFilename" /></th>
+        <th class="col-num" style="width: 7rem">對應課程</th>
         <th class="col-actions">操作</th>
       </tr>
     </ng-template>
@@ -39,6 +40,10 @@
         <td>{{ p.nameOnCourseDetailPage }}</td>
         <td class="col-num">{{ p.displayOrder }}</td>
         <td>{{ p.imageFilename }}</td>
+        <td class="col-num">
+          <p-button icon="pi pi-book" [text]="true" [rounded]="true" severity="help"
+                    pTooltip="查看課程" tooltipPosition="top" ariaLabel="查看課程" data-testid="courses-btn" (onClick)="courses(p)" />
+        </td>
         <td class="col-actions">
           <p-button icon="pi pi-eye" [text]="true" [rounded]="true" severity="secondary"
                     pTooltip="檢視" tooltipPosition="top" ariaLabel="檢視" data-testid="view-btn" (onClick)="view(p)" />
@@ -50,7 +55,7 @@
       </tr>
     </ng-template>
     <ng-template #emptymessage>
-      <tr><td colspan="8" class="empty">查無資料</td></tr>
+      <tr><td colspan="9" class="empty">查無資料</td></tr>
     </ng-template>
   </p-table>
 </section>

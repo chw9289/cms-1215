@@ -92,9 +92,8 @@ Tables referencing `Partner.pkid` (all in course.sql):
 
 Query param name accepted by each child list: `partnerPkid`.
 
-**Deferred:** none of `/courses`, `/certifications`, `/partner-course-groups` exists in this app
-yet, so these buttons are **not rendered** in this iteration. Add them to the list and detail
-pages when those features are built.
+**Course link built** (with the Course feature): 查看課程 button in the list row (column 對應課程) and the
+detail toolbar. Certification / PartnerCourseGroup links remain **deferred** until those features exist.
 
 Delete impact: deleting a partner still referenced by any of these tables fails with SQL error
 547 → API returns **409 Conflict** with a readable message.

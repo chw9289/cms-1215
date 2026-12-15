@@ -25,6 +25,7 @@
         <th pSortableColumn="isDraft" class="col-num" style="width: 8rem">草稿 <p-sortIcon field="isDraft" /></th>
         <th pSortableColumn="isPublished" class="col-num" style="width: 8rem">已發布 <p-sortIcon field="isPublished" /></th>
         <th pSortableColumn="isDiscontinued" class="col-num" style="width: 8rem">已停用 <p-sortIcon field="isDiscontinued" /></th>
+        <th class="col-num" style="width: 7rem">對應課程</th>
         <th class="col-actions">操作</th>
       </tr>
     </ng-template>
@@ -35,6 +36,10 @@
         <td class="col-num"><ng-container *ngTemplateOutlet="flag; context: { $implicit: s.isDraft }" /></td>
         <td class="col-num"><ng-container *ngTemplateOutlet="flag; context: { $implicit: s.isPublished }" /></td>
         <td class="col-num"><ng-container *ngTemplateOutlet="flag; context: { $implicit: s.isDiscontinued }" /></td>
+        <td class="col-num">
+          <p-button icon="pi pi-book" [text]="true" [rounded]="true" severity="help"
+                    pTooltip="查看課程" tooltipPosition="top" ariaLabel="查看課程" data-testid="courses-btn" (onClick)="courses(s)" />
+        </td>
         <td class="col-actions">
           <p-button icon="pi pi-eye" [text]="true" [rounded]="true" severity="secondary"
                     pTooltip="檢視" tooltipPosition="top" ariaLabel="檢視" data-testid="view-btn" (onClick)="view(s)" />
@@ -46,7 +51,7 @@
       </tr>
     </ng-template>
     <ng-template #emptymessage>
-      <tr><td colspan="6" class="empty">查無資料</td></tr>
+      <tr><td colspan="7" class="empty">查無資料</td></tr>
     </ng-template>
   </p-table>
 </section>

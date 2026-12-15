@@ -109,6 +109,11 @@ export class CourseGroupList implements OnInit {
     this.router.navigate(['/course-groups', g.pkid]);
   }
 
+  /** 查看課程 — Course list filtered by this row. */
+  protected courses(x: { pkid: number }): void {
+    this.router.navigate(['/courses'], { queryParams: { courseGroupPkid: x.pkid } });
+  }
+
   protected edit(g: CourseGroup): void {
     this.router.navigate(['/course-groups', g.pkid, 'edit']);
   }

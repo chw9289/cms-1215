@@ -8,6 +8,7 @@
   <div class="actions">
     <p-button label="返回" icon="pi pi-arrow-left" severity="secondary" data-testid="back-btn" (onClick)="back()" />
     @if (partner()) {
+      <p-button label="查看課程" icon="pi pi-book" severity="help" [outlined]="true" data-testid="courses-btn" (onClick)="courses()" />
       <p-button label="刪除" icon="pi pi-trash" severity="danger" [outlined]="true" data-testid="delete-btn" (onClick)="remove()" />
       <p-button label="編輯" icon="pi pi-pencil" severity="success" data-testid="edit-btn" (onClick)="edit()" />
     }

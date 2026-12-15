@@ -82,9 +82,8 @@ Tables referencing `PublishStatus.pkid`:
   - Button label: 查看促銷活動 (icon: `pi pi-megaphone`)
   - Link target: `/promotions?publishStatusPkid={pkid}`
 
-**Deferred:** neither `/courses` nor `/promotions` exists in this app yet, so these buttons
-are **not rendered** in this iteration. Add them to the list and detail pages when those
-features are built.
+**Course link built** (with the Course feature): 查看課程 button in the list row (column 對應課程) and the
+detail toolbar. The Promotion link remains **deferred** until that feature exists.
 
 The FK relationships do matter for delete: deleting a status that is still referenced
 fails with SQL error 547 → API returns **409 Conflict** with a readable message.

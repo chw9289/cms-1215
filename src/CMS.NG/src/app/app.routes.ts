@@ -110,5 +110,30 @@ export const routes: Routes = [
       },
     ],
   },
+  {
+    path: 'courses',
+    children: [
+      {
+        path: '',
+        title: '課程 Course',
+        loadComponent: () => import('@features/courses/course-list/course-list').then((m) => m.CourseList),
+      },
+      {
+        path: 'new',
+        title: '新增課程',
+        loadComponent: () => import('@features/courses/course-form/course-form').then((m) => m.CourseForm),
+      },
+      {
+        path: ':id',
+        title: '課程明細',
+        loadComponent: () => import('@features/courses/course-detail/course-detail').then((m) => m.CourseDetail),
+      },
+      {
+        path: ':id/edit',
+        title: '編輯課程',
+        loadComponent: () => import('@features/courses/course-form/course-form').then((m) => m.CourseForm),
+      },
+    ],
+  },
   { path: '**', redirectTo: 'app-roles' },
 ];

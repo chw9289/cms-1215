@@ -76,8 +76,8 @@ Tables referencing `CourseGroup.pkid`:
 
 Query param name accepted by each child list: `courseGroupPkid`.
 
-**Deferred:** neither `/courses` nor `/partner-course-groups` exists in this app yet, so these
-buttons are **not rendered** in this iteration. Add them when those features are built.
+**Course link built** (with the Course feature): 查看課程 button in the list row (column 對應課程) and the
+detail toolbar. The PartnerCourseGroup link remains **deferred** until that feature exists.
 
 Delete impact: deleting a group still referenced fails with SQL error 547 → API returns
 **409 Conflict** with a readable message.

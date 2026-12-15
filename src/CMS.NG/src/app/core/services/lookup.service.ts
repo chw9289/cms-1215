@@ -24,6 +24,23 @@ export interface CourseGroupLookup {
   description: string;
 }
 
+export interface CourseLookup {
+  pkid: number;
+  courseId: string;
+  title: string;
+}
+
+export interface CertificationLookup {
+  pkid: number;
+  title: string;
+  partnerName: string;
+}
+
+export interface JobCategoryLookup {
+  pkid: number;
+  description: string;
+}
+
 /** Slim lists for dropdowns: GET /api/lookups/{plural}. */
 @Injectable({ providedIn: 'root' })
 export class LookupService {
@@ -48,9 +65,34 @@ export class LookupService {
   courseGroups(): Observable<CourseGroupLookup[]> {
     return this.http.get<CourseGroupLookup[]>(`${this.baseUrl}/course-groups`);
   }
+
+  /** Ordered by CourseId, then pkid. */
+  courses(): Observable<CourseLookup[]> {
+    return this.http.get<CourseLookup[]>(`${this.baseUrl}/courses`);
+  }
+
+  /** Ordered by partner DisplayOrder, then Title. */
+  certifications(): Observable<CertificationLookup[]> {
+    return this.http.get<CertificationLookup[]>(`${this.baseUrl}/certifications`);
+  }
+
+  /** Ordered by Description, then pkid. */
+  jobCategories(): Observable<JobCategoryLookup[]> {
+    return this.http.get<JobCategoryLookup[]>(`${this.baseUrl}/job-categories`);
+  }
 }
 
 /** Display label for a user option: `UserName (UserId)`. */
 export function appUserLabel(u: AppUserLookup): string {
   return u.userName === u.userId ? u.userId : `${u.userName} (${u.userId})`;
+}
+
+/** Display label for a course option: `CourseId Title`. */
+export function courseLabel(c: CourseLookup): string {
+  return `${c.courseId} ${c.title}`;
+}
+
+/** Display label for a certification option: `Title（PartnerName）`. */
+export function certificationLabel(c: CertificationLookup): string {
+  return c.partnerName ? `${c.title}（${c.partnerName}）` : c.title;
 }

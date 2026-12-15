@@ -137,6 +137,14 @@ describe('PublishStatusList', () => {
     expect(JSON.parse(sessionStorage.getItem(PAGE_KEY)!)).toEqual({ first: 10, rows: 10 });
   });
 
+  it('查看課程 opens the course list filtered by the row', async () => {
+    await create();
+
+    clickPButton(el, 'courses-btn', 0);
+
+    expect(router.navigate).toHaveBeenCalledWith(['/courses'], { queryParams: { publishStatusPkid: 1 } });
+  });
+
   it('navigates to add / view / edit pages', async () => {
     await create();
 

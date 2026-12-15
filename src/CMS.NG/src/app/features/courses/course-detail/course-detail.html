@@ -1,0 +1,103 @@
+<header class="page-header">
+  <div class="title">
+    <h1>課程明細</h1>
+    @if (course(); as c) {
+      <span class="subtitle">{{ c.courseId }} {{ c.title }}</span>
+    }
+  </div>
+  <div class="actions">
+    <p-button label="返回" icon="pi pi-arrow-left" severity="secondary" data-testid="back-btn" (onClick)="back()" />
+    @if (course()) {
+      <p-button label="刪除" icon="pi pi-trash" severity="danger" [outlined]="true" data-testid="delete-btn" (onClick)="remove()" />
+      <p-button label="編輯" icon="pi pi-pencil" severity="success" data-testid="edit-btn" (onClick)="edit()" />
+    }
+  </div>
+</header>
+
+@if (loading()) {
+  <section class="page-card muted">載入中…</section>
+} @else if (notFound()) {
+  <section class="page-card muted" data-testid="not-found">找不到資料</section>
+} @else if (course(); as c) {
+  <section class="page-card">
+    <h2>基本資料</h2>
+    <dl class="detail-grid">
+      <dt>主代碼</dt><dd data-testid="pkid">{{ c.pkid }}</dd>
+      <dt>課程名稱</dt><dd data-testid="title">{{ c.title }}</dd>
+      <dt>原廠課程名稱</dt>
+      <dd data-testid="officialTitle">
+        @if (c.officialTitle) { {{ c.officialTitle }} } @else { <span class="muted">—</span> }
+      </dd>
+      <dt>簡介代碼</dt><dd data-testid="courseId">{{ c.courseId }}</dd>
+      <dt>科目代碼</dt><dd data-testid="prodCourseId">{{ c.prodCourseId }}</dd>
+      <dt>友善網址</dt><dd data-testid="friendlyUrl">{{ c.friendlyUrl }}</dd>
+      <dt>顯示順序</dt><dd data-testid="displayOrder">{{ c.displayOrder }}</dd>
+      <dt>原廠</dt>
+      <dd data-testid="partner">
+        <a [routerLink]="['/partners', c.partnerPkid]">{{ c.partner?.name ?? c.partnerPkid }}</a>
+      </dd>
+      <dt>課程群組</dt>
+      <dd data-testid="courseGroup">
+        @if (c.courseGroupPkid !== null) {
+          <a [routerLink]="['/course-groups', c.courseGroupPkid]">{{ c.courseGroup?.description ?? c.courseGroupPkid }}</a>
+        } @else {
+          <span class="muted">—</span>
+        }
+      </dd>
+      <dt>上架狀態</dt>
+      <dd data-testid="publishStatus">
+        <a [routerLink]="['/publish-statuses', c.publishStatusPkid]">{{ c.publishStatus?.description ?? c.publishStatusPkid }}</a>
+      </dd>
+    </dl>
+  </section>
+
+  <section class="page-card">
+    <h2>上架與價格</h2>
+    <dl class="detail-grid">
+      <dt>上架日期</dt><dd data-testid="scheduleOn">{{ c.scheduleOn }}</dd>
+      <dt>下架日期</dt><dd data-testid="scheduleOff">{{ c.scheduleOff }}</dd>
+      <dt>時數</dt><dd data-testid="hour">{{ c.hour }}</dd>
+      <dt>定價</dt><dd data-testid="listPrice">{{ c.listPrice | number: '1.0-0' }}</dd>
+      <dt>點數</dt><dd data-testid="learningCredit">{{ c.learningCredit | number: '1.0-1' }}</dd>
+      <dt>允許重聽</dt><dd data-testid="canRepeat">{{ c.canRepeat ? '是' : '否' }}</dd>
+    </dl>
+  </section>
+
+  <section class="page-card">
+    <h2>課程內容</h2>
+    <dl class="detail-grid">
+      @for (f of contentFields; track f.key) {
+        <dt>{{ f.label }}</dt>
+        <dd [attr.data-testid]="f.key">
+          @if (text(c, f.key); as t) { <span class="long-text">{{ t }}</span> } @else { <span class="muted">—</span> }
+        </dd>
+      }
+    </dl>
+  </section>
+
+  <section class="page-card">
+    <h2>關聯</h2>
+    <dl class="detail-grid">
+      <dt>相關認證</dt>
+      <dd data-testid="certifications">
+        @if (certificationLabels().length) {
+          <div class="chips">
+            @for (label of certificationLabels(); track $index) { <span class="chip">{{ label }}</span> }
+          </div>
+        } @else {
+          <span class="muted">—</span>
+        }
+      </dd>
+      <dt>職務類別</dt>
+      <dd data-testid="jobCategories">
+        @if (jobCategoryLabels().length) {
+          <div class="chips">
+            @for (label of jobCategoryLabels(); track $index) { <span class="chip">{{ label }}</span> }
+          </div>
+        } @else {
+          <span class="muted">—</span>
+        }
+      </dd>
+    </dl>
+  </section>
+}
