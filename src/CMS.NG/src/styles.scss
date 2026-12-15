@@ -1,0 +1,76 @@
+@use 'primeicons/primeicons.css';
+
+html { font-size: 14px; }
+
+body {
+  margin: 0;
+  font-family: 'Noto Sans TC', 'Segoe UI', 'Microsoft JhengHei', system-ui, sans-serif;
+  background: #f5f7fa;
+  color: #1f2937;
+}
+
+/* ---------- Page scaffolding shared by feature pages ---------- */
+
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  padding: 0.85rem 1rem;
+  margin-bottom: 1rem;
+
+  .title { display: flex; align-items: baseline; gap: 1rem; }
+  h1 { margin: 0; font-size: 1.3rem; font-weight: 600; }
+  .subtitle { color: #6b7280; }
+  .actions { display: flex; gap: 0.5rem; }
+}
+
+.page-card {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 1.25rem 1.5rem;
+  margin-bottom: 1rem;
+
+  h2 { margin: 0 0 1rem; font-size: 1.3rem; font-weight: 500; }
+
+  &.flush { padding: 0; overflow: hidden; }
+}
+
+/* ---------- Forms ---------- */
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-bottom: 1.1rem;
+
+  label { font-weight: 600; font-size: 0.9rem; }
+  .required { color: #ef4444; margin-left: 0.15rem; }
+  .error { color: #ef4444; font-size: 0.85rem; }
+  .hint { color: #6b7280; font-size: 0.85rem; }
+  > .p-inputtext, > p-inputnumber, > p-multiselect { width: 100%; }
+}
+
+/* ---------- Detail (read-only) fields ---------- */
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: 9rem 1fr;
+  row-gap: 0.9rem;
+  margin: 0;
+
+  dt { font-weight: 600; color: #4b5563; }
+  dd { margin: 0; }
+}
+
+.muted { color: #9ca3af; }
+
+/* ---------- Tables ---------- */
+
+.p-datatable .col-actions { width: 9rem; text-align: center; white-space: nowrap; }
+.p-datatable .col-num { text-align: center; }
+

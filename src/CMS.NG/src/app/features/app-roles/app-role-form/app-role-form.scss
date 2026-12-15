@@ -1,0 +1,5 @@
+/* Wrap selected-user chips onto multiple lines instead of truncating. */
+:host ::ng-deep .p-multiselect-label {
+  flex-wrap: wrap;
+  white-space: normal;
+}

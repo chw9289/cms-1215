@@ -1,0 +1,78 @@
+<header class="page-header">
+  <div class="title">
+    <h1>角色 AppRole</h1>
+    <span class="subtitle">使用者角色</span>
+  </div>
+  <div class="actions">
+    <p-button label="搜尋條件" icon="pi pi-filter" severity="secondary" data-testid="filter-btn"
+              [badge]="activeFilterCount() ? '' + activeFilterCount() : undefined"
+              (onClick)="filterVisible.set(true)" />
+    <p-button label="新增" icon="pi pi-plus" severity="success" data-testid="add-btn" (onClick)="add()" />
+  </div>
+</header>
+
+<section class="page-card flush">
+  <p-table [value]="roles()" dataKey="pkid" [loading]="loading()"
+           [paginator]="true" paginatorPosition="top" [first]="first" [rows]="rows"
+           [rowsPerPageOptions]="[10, 20, 50, 100]" [showCurrentPageReport]="true"
+           currentPageReportTemplate="{first}–{last} 筆，共 {totalRecords} 筆"
+           [sortField]="sortField" [sortOrder]="sortOrder"
+           (onPage)="onPage($event)" (onSort)="onSort($event)">
+    <ng-template #header>
+      <tr>
+        <th pSortableColumn="pkid" style="width: 7rem">主代碼 <p-sortIcon field="pkid" /></th>
+        <th pSortableColumn="roleId">角色代碼 <p-sortIcon field="roleId" /></th>
+        <th pSortableColumn="roleName">角色名稱 <p-sortIcon field="roleName" /></th>
+        <th pSortableColumn="permissionLevel" class="col-num" style="width: 9rem">權限等級 <p-sortIcon field="permissionLevel" /></th>
+        <th pSortableColumn="description">描述 <p-sortIcon field="description" /></th>
+        <th pSortableColumn="userCount" class="col-num" style="width: 8rem">使用者數 <p-sortIcon field="userCount" /></th>
+        <th class="col-actions">操作</th>
+      </tr>
+    </ng-template>
+    <ng-template #body let-role>
+      <tr data-testid="role-row">
+        <td>{{ role.pkid }}</td>
+        <td>{{ role.roleId }}</td>
+        <td>{{ role.roleName }}</td>
+        <td class="col-num">{{ role.permissionLevel }}</td>
+        <td>{{ role.description }}</td>
+        <td class="col-num">{{ role.userCount }}</td>
+        <td class="col-actions">
+          <p-button icon="pi pi-eye" [text]="true" [rounded]="true" severity="secondary"
+                    pTooltip="檢視" tooltipPosition="top" ariaLabel="檢視" data-testid="view-btn" (onClick)="view(role)" />
+          <p-button icon="pi pi-pencil" [text]="true" [rounded]="true" severity="info"
+                    pTooltip="編輯" tooltipPosition="top" ariaLabel="編輯" data-testid="edit-btn" (onClick)="edit(role)" />
+          <p-button icon="pi pi-trash" [text]="true" [rounded]="true" severity="danger"
+                    pTooltip="刪除" tooltipPosition="top" ariaLabel="刪除" data-testid="delete-btn" (onClick)="remove(role)" />
+        </td>
+      </tr>
+    </ng-template>
+    <ng-template #emptymessage>
+      <tr><td colspan="7" class="empty">查無資料</td></tr>
+    </ng-template>
+  </p-table>
+</section>
+
+<p-drawer [visible]="filterVisible()" (visibleChange)="filterVisible.set($event)"
+          position="right" header="搜尋條件" [style]="{ width: '24rem' }">
+  <form id="role-filter-form" (ngSubmit)="search()">
+    <div class="form-field">
+      <label for="f-keyword">關鍵字</label>
+      <input pInputText id="f-keyword" name="keyword" [(ngModel)]="filters.keyword" placeholder="角色代碼 / 角色名稱" />
+    </div>
+    <div class="form-field">
+      <label for="f-level-from">權限等級</label>
+      <div class="range">
+        <p-inputnumber inputId="f-level-from" name="permissionLevelFrom" [(ngModel)]="filters.permissionLevelFrom"
+                       [useGrouping]="false" placeholder="從" [fluid]="true" />
+        <span>~</span>
+        <p-inputnumber inputId="f-level-to" name="permissionLevelTo" [(ngModel)]="filters.permissionLevelTo"
+                       [useGrouping]="false" placeholder="至" [fluid]="true" />
+      </div>
+    </div>
+    <div class="drawer-actions">
+      <p-button label="清除" icon="pi pi-times" severity="secondary" [outlined]="true" data-testid="clear-btn" (onClick)="clearFilters()" />
+      <p-button label="查詢" icon="pi pi-search" type="submit" data-testid="search-btn" />
+    </div>
+  </form>
+</p-drawer>

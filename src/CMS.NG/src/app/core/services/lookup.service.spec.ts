@@ -1,0 +1,32 @@
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { environment } from '@env/environment';
+import { LookupService, appUserLabel } from './lookup.service';
+
+describe('LookupService', () => {
+  let service: LookupService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    service = TestBed.inject(LookupService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('appUsers() GETs /lookups/app-users', () => {
+    const users = [{ pkid: 1, userId: 'helen', userName: 'Helen' }];
+    service.appUsers().subscribe((r) => expect(r).toEqual(users));
+
+    const req = http.expectOne(`${environment.apiUrl}/lookups/app-users`);
+    expect(req.request.method).toBe('GET');
+    req.flush(users);
+  });
+
+  it('appUserLabel() shows "UserName (UserId)", or just the id when they match', () => {
+    expect(appUserLabel({ pkid: 1, userId: 'miles@uuu.com.tw', userName: 'Miles Sun' })).toBe('Miles Sun (miles@uuu.com.tw)');
+    expect(appUserLabel({ pkid: 2, userId: 'helen', userName: 'helen' })).toBe('helen');
+  });
+});

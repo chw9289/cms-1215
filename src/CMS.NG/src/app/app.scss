@@ -1,0 +1,82 @@
+:host { display: block; }
+
+.layout {
+  display: grid;
+  grid-template-columns: 15rem 1fr;
+  min-height: 100vh;
+  transition: grid-template-columns 0.2s;
+
+  &.collapsed { grid-template-columns: 4rem 1fr; }
+}
+
+.sidebar {
+  background: #1e293b;
+  color: #e2e8f0;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.25rem 1rem;
+  border-bottom: 1px solid #334155;
+
+  .brand-name { font-size: 1.25rem; font-weight: 700; letter-spacing: 0.05em; color: #fff; }
+}
+
+.collapsed .brand { justify-content: center; }
+
+.icon-btn {
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  padding: 0.25rem;
+}
+
+.nav { padding: 0.75rem 0; }
+
+.nav-group {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.75rem 1rem;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  font-size: 0.95rem;
+  cursor: pointer;
+  text-align: left;
+
+  &:hover { background: #273449; }
+  .nav-label { flex: 1; }
+  .chevron { font-size: 0.75rem; }
+}
+
+.collapsed .nav-group { justify-content: center; }
+
+.nav-items { list-style: none; margin: 0; padding: 0; }
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 1rem 0.65rem 2.25rem;
+  color: #cbd5e1;
+  text-decoration: none;
+  font-size: 0.9rem;
+
+  &:hover { background: #273449; color: #fff; }
+  &.active { background: #334155; color: #fff; font-weight: 600; }
+}
+
+.content {
+  padding: 1.25rem 1.5rem;
+  min-width: 0;
+}

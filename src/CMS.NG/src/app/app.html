@@ -1,0 +1,45 @@
+<div class="layout" [class.collapsed]="collapsed()">
+  <aside class="sidebar">
+    <div class="brand">
+      @if (!collapsed()) {
+        <span class="brand-name">CMS</span>
+      }
+      <button type="button" class="icon-btn" (click)="toggleSidebar()"
+              [attr.aria-label]="collapsed() ? '展開選單' : '收合選單'">
+        <i class="pi" [class.pi-chevron-left]="!collapsed()" [class.pi-chevron-right]="collapsed()"></i>
+      </button>
+    </div>
+
+    <nav class="nav">
+      @for (group of navGroups(); track group.label) {
+        <button type="button" class="nav-group" (click)="toggleGroup(group)"
+                [attr.aria-expanded]="group.expanded" [title]="group.label">
+          <i [class]="group.icon"></i>
+          @if (!collapsed()) {
+            <span class="nav-label">{{ group.label }}</span>
+            <i class="pi chevron" [class.pi-chevron-down]="group.expanded" [class.pi-chevron-right]="!group.expanded"></i>
+          }
+        </button>
+        @if (group.expanded && !collapsed()) {
+          <ul class="nav-items">
+            @for (item of group.items; track item.route) {
+              <li>
+                <a [routerLink]="item.route" routerLinkActive="active" class="nav-item">
+                  <i [class]="item.icon"></i>
+                  <span>{{ item.label }}</span>
+                </a>
+              </li>
+            }
+          </ul>
+        }
+      }
+    </nav>
+  </aside>
+
+  <main class="content">
+    <router-outlet />
+  </main>
+</div>
+
+<p-toast position="top-right" />
+<p-confirmdialog [style]="{ width: '28rem' }" />

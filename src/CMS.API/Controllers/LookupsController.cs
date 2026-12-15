@@ -1,0 +1,14 @@
+using CMS.API.Models;
+using CMS.API.Repositories;
+using Microsoft.AspNetCore.Mvc;
+
+namespace CMS.API.Controllers;
+
+[ApiController]
+[Route("api/lookups")]
+public class LookupsController(ILookupRepository repo) : ControllerBase
+{
+    [HttpGet("app-users")]
+    public async Task<ActionResult<IEnumerable<AppUserLookup>>> AppUsers()
+        => Ok(await repo.GetAppUsersAsync());
+}

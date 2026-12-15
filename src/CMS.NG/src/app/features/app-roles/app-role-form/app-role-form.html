@@ -1,0 +1,56 @@
+<form [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <header class="page-header">
+    <div class="title"><h1>{{ isEdit() ? '編輯角色' : '新增角色' }}</h1></div>
+    <div class="actions">
+      <p-button label="取消" icon="pi pi-times" severity="secondary" data-testid="cancel-btn" (onClick)="cancel()" />
+      <p-button label="儲存" icon="pi pi-check" severity="success" type="submit" data-testid="save-btn"
+                [loading]="saving()" [disabled]="loading()" />
+    </div>
+  </header>
+
+  <section class="page-card">
+    <h2>角色資料</h2>
+
+    <div class="form-field">
+      <label for="roleId">角色代碼<span class="required">*</span></label>
+      <input pInputText id="roleId" formControlName="roleId" maxlength="200" placeholder="請輸入角色代碼"
+             [class.ng-invalid]="isInvalid('roleId')" [class.ng-dirty]="isInvalid('roleId')" />
+      @if (isEdit()) {
+        <small class="hint">角色代碼建立後不可修改</small>
+      }
+      @if (isInvalid('roleId')) {
+        <small class="error" data-testid="roleId-error">請輸入角色代碼</small>
+      }
+    </div>
+
+    <div class="form-field">
+      <label for="roleName">角色名稱<span class="required">*</span></label>
+      <input pInputText id="roleName" formControlName="roleName" maxlength="200" placeholder="請輸入角色名稱" />
+      @if (isInvalid('roleName')) {
+        <small class="error" data-testid="roleName-error">請輸入角色名稱</small>
+      }
+    </div>
+
+    <div class="form-field">
+      <label for="permissionLevel">權限等級<span class="required">*</span></label>
+      <p-inputnumber inputId="permissionLevel" formControlName="permissionLevel" [useGrouping]="false" [fluid]="true" />
+      <small class="hint">數字越小權限越高</small>
+      @if (isInvalid('permissionLevel')) {
+        <small class="error" data-testid="permissionLevel-error">請輸入權限等級</small>
+      }
+    </div>
+
+    <div class="form-field">
+      <label for="description">描述</label>
+      <input pInputText id="description" formControlName="description" maxlength="400" />
+    </div>
+  </section>
+
+  <section class="page-card">
+    <h2>使用者</h2>
+    <p-multiselect formControlName="userIds" [options]="userOptions()" optionLabel="label" optionValue="userId"
+                   display="chip" [filter]="true" appendTo="body" [maxSelectedLabels]="9999" [fluid]="true"
+                   [virtualScroll]="userOptions().length >= 100" [virtualScrollItemSize]="43"
+                   placeholder="選擇使用者（可複選）" inputId="userIds" />
+  </section>
+</form>
