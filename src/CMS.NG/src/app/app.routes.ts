@@ -1,10 +1,17 @@
 import { Routes } from '@angular/router';
 import { authGuard, guestGuard } from '@core/guards/auth.guard';
+import { MenuRouteData, landingGuard, menuGuard } from '@core/guards/menu.guard';
 
-/** Everything behind the login. */
+/** Pages that belong to no menu item: open to every signed-in user (menuGuard). */
+const menuFree: MenuRouteData = { menuFree: true };
+
+/**
+ * Everything behind the login. menuGuard opens a page only when its first URL segment is an item of the user's
+ * menu (Admin opens all); pages that are in no menu are marked `menuFree`.
+ */
 const protectedRoutes: Routes = [
-  // Home = 首頁 上稿作業, visible to every role (the Admin menu group is hidden from non-admins).
-  { path: '', pathMatch: 'full', redirectTo: 'featured-promo-items' },
+  // Home = the first item of the user's menu (My Profile when the menu is empty).
+  { path: '', pathMatch: 'full', data: menuFree, canActivate: [landingGuard], children: [] },
   {
     path: 'app-roles',
     children: [
@@ -176,9 +183,11 @@ const protectedRoutes: Routes = [
     // The signed-in user's own profile (every role).
     path: 'profile',
     title: '個人資料 My Profile',
+    data: menuFree,
     loadComponent: () => import('@features/auth/my-profile/my-profile').then((m) => m.MyProfile),
   },
-  { path: '**', redirectTo: 'featured-promo-items' },
+  // Unknown URLs: the landing page, like ''.
+  { path: '**', data: menuFree, canActivate: [landingGuard], children: [] },
 ];
 
 export const routes: Routes = [
@@ -188,5 +197,5 @@ export const routes: Routes = [
     canActivate: [guestGuard],
     loadComponent: () => import('@features/auth/login/login').then((m) => m.Login),
   },
-  { path: '', canActivateChild: [authGuard], children: protectedRoutes },
+  { path: '', canActivateChild: [authGuard, menuGuard], children: protectedRoutes },
 ];

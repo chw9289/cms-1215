@@ -110,6 +110,65 @@ describe('MenuService', () => {
     expect(service.groups()).toEqual(menu);
   });
 
+it('whenSettled() starts the load if the sign-in effect has not run yet, without a second request later', async () => {
+    user = signal<AuthUser | null>(fakeAuthUser());
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: AuthService, useValue: { user } }],
+    });
+    http = TestBed.inject(HttpTestingController);
+    const service = TestBed.inject(MenuService);
+
+    let settled = false;
+    const done = service.whenSettled().then(() => (settled = true));
+    await Promise.resolve();
+    expect(settled).toBeFalse();
+    http.expectOne(MY_MENU_URL).flush(menu);
+    await done;
+
+    expect(service.status()).toBe('loaded');
+    TestBed.tick(); // the effect now sees the same token: no reload
+    http.expectNone(MY_MENU_URL);
+  });
+
+  it('whenSettled() resolves after a failed load too', async () => {
+    const service = create(fakeAuthUser());
+    const done = service.whenSettled();
+    http.expectOne(MY_MENU_URL).flush(null, { status: 500, statusText: 'Server Error' });
+    await done;
+    expect(service.status()).toBe('failed');
+  });
+
+  it('whenSettled() resolves at once when signed out or already loaded', async () => {
+    const service = create(null);
+    await service.whenSettled();
+    http.expectNone(MY_MENU_URL);
+
+    user.set(fakeAuthUser());
+    TestBed.tick();
+    http.expectOne(MY_MENU_URL).flush(menu);
+    await service.whenSettled();
+    http.expectNone(MY_MENU_URL);
+  });
+
+  it('whenSettled() waiting during a sign-out resolves', async () => {
+    const service = create(fakeAuthUser());
+    const req = http.expectOne(MY_MENU_URL);
+    const done = service.whenSettled();
+    user.set(null);
+    TestBed.tick();
+    await done;
+    expect(service.status()).toBe('idle');
+    expect(req.cancelled).toBeTrue();
+    expect(http.match(MY_MENU_URL).length).toBe(0);
+  });
+
+  it("landingUrl() is the first item's route, or /profile for an empty menu", () => {
+    const service = create(fakeAuthUser());
+    expect(service.landingUrl()).toBe('/profile');
+    http.expectOne(MY_MENU_URL).flush(menu);
+    expect(service.landingUrl()).toBe('/courses');
+  });
+
   it('menuLabel() shows Chinese then English', () => {
     expect(menuLabel({ labelZh: '課程群組', labelEn: 'Course Group' })).toBe('課程群組 Course Group');
   });

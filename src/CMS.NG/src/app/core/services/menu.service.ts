@@ -48,6 +48,9 @@ export class MenuService {
   private readonly _groups = signal<UserMenuGroup[]>([]);
   private readonly _status = signal<MenuStatus>('idle');
   private request?: Subscription;
+  /** Token the current menu was (or is being) loaded for; null when cleared. */
+  private loadedFor: string | null = null;
+  private waiters: (() => void)[] = [];
 
   readonly groups: Signal<UserMenuGroup[]> = this._groups.asReadonly();
   readonly status: Signal<MenuStatus> = this._status.asReadonly();
@@ -56,30 +59,59 @@ export class MenuService {
     // Keyed on the token, so renaming the user (same token) does not reload the menu.
     const token = computed(() => this.auth.user()?.accessToken ?? null);
     effect(() => {
-      const signedIn = token() !== null;
-      untracked(() => (signedIn ? this.reload() : this.clear()));
+      const current = token();
+      untracked(() => {
+        if (current === null) this.clear();
+        else if (current !== this.loadedFor) this.reload();
+      });
     });
+  }
+
+  /**
+   * Resolves once the menu for the signed-in user has loaded or failed (at once when signed out).
+   * Starts the load if it has not started yet, e.g. for the first navigation on app start, which runs before
+   * the sign-in effect does. Never rejects: check `status()` afterwards.
+   */
+  whenSettled(): Promise<void> {
+    const token = this.auth.user()?.accessToken ?? null;
+    if (token !== null && token !== this.loadedFor) this.reload();
+    if (this._status() !== 'loading') return Promise.resolve();
+    return new Promise((resolve) => this.waiters.push(resolve));
+  }
+
+  /** Where a signed-in user lands: the first item of their menu, or My Profile when the menu is empty. */
+  landingUrl(): string {
+    return this._groups()[0]?.items[0]?.route ?? '/profile';
   }
 
   /** Fetches the menu again; a request still in flight is dropped. Errors leave an empty menu (status failed). */
   reload(): void {
     this.request?.unsubscribe();
+    this.loadedFor = this.auth.user()?.accessToken ?? null;
     this._status.set('loading');
     this.request = this.http.get<UserMenuGroup[]>(MY_MENU_URL).subscribe({
       next: (groups) => {
         this._groups.set(groups);
-        this._status.set('loaded');
+        this.settle('loaded');
       },
       error: () => {
         this._groups.set([]);
-        this._status.set('failed');
+        this.settle('failed');
       },
     });
   }
 
   private clear(): void {
     this.request?.unsubscribe();
+    this.loadedFor = null;
     this._groups.set([]);
-    this._status.set('idle');
+    this.settle('idle');
+  }
+
+  private settle(status: MenuStatus): void {
+    this._status.set(status);
+    const waiters = this.waiters;
+    this.waiters = [];
+    waiters.forEach((resolve) => resolve());
   }
 }
