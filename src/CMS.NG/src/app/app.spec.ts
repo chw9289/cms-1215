@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthService, AuthUser } from '@core/services/auth.service';
+import { MenuService, UserMenuGroup } from '@core/services/menu.service';
 import { fakeAuthUser } from '@core/testing/auth-testing';
 import { provideTestingDefaults } from '@core/testing/test-providers';
 import { App } from './app';
@@ -10,56 +11,112 @@ describe('App', () => {
   const adminGroup = (el: HTMLElement) =>
     Array.from(el.querySelectorAll<HTMLButtonElement>('.nav-group')).find((g) => g.textContent?.includes('系統管理 Admin'));
 
+  /** What GET /menu-groups/mine returned for an Admin (the API does the filtering). */
+  const adminMenu: UserMenuGroup[] = [
+    {
+      pkid: 1, labelZh: '首頁', labelEn: 'Home', icon: 'pi pi-home',
+      items: [{ pkid: 1, labelZh: '上稿作業', labelEn: 'FeaturedPromoItem', route: '/featured-promo-items', icon: 'pi pi-megaphone' }],
+    },
+    {
+      pkid: 2, labelZh: '系統管理', labelEn: 'Admin', icon: 'pi pi-shield',
+      items: [
+        { pkid: 2, labelZh: '角色', labelEn: 'AppRole', route: '/app-roles', icon: 'pi pi-id-card' },
+        { pkid: 3, labelZh: '使用者', labelEn: 'AppUser', route: '/app-users', icon: 'pi pi-user' },
+      ],
+    },
+    {
+      pkid: 3, labelZh: '課程管理', labelEn: 'Course', icon: 'pi pi-book',
+      items: [
+        { pkid: 5, labelZh: '課程', labelEn: 'Course', route: '/courses', icon: 'pi pi-graduation-cap' },
+        { pkid: 6, labelZh: '合作廠商', labelEn: 'Partner', route: '/partners', icon: null },
+      ],
+    },
+  ];
+
   let user: ReturnType<typeof signal<AuthUser | null>>;
+  let groups: ReturnType<typeof signal<UserMenuGroup[]>>;
   let logout: jasmine.Spy;
 
   beforeEach(async () => {
     user = signal<AuthUser | null>(fakeAuthUser({ userId: 'helen', userName: 'Helen Lin', roles: ['Admin'] }));
     logout = jasmine.createSpy('logout').and.callFake(() => user.set(null));
-    const hasRole = (role: string) => user()?.roles.some((r) => r.toLowerCase() === role.toLowerCase()) ?? false;
+    groups = signal<UserMenuGroup[]>(adminMenu);
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [...provideTestingDefaults(), { provide: AuthService, useValue: { user, logout, hasRole } }],
+      providers: [
+        ...provideTestingDefaults(),
+        { provide: AuthService, useValue: { user, logout } },
+        { provide: MenuService, useValue: { groups } },
+      ],
     }).compileComponents();
   });
 
-  describe('系統管理 Admin menu group', () => {
-    function render(roles: string[]): HTMLElement {
-      user.set(fakeAuthUser({ roles }));
-      const fixture = TestBed.createComponent(App);
-      fixture.detectChanges();
-      return fixture.nativeElement as HTMLElement;
-    }
+  function render(): { fixture: ReturnType<typeof TestBed.createComponent<App>>; el: HTMLElement } {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    return { fixture, el: fixture.nativeElement as HTMLElement };
+  }
 
-    it('shows for a user whose roles include Admin', () => {
-      const el = render(['Editor', 'Admin']);
-      expect(adminGroup(el)).toBeDefined();
-      expect(el.querySelector('a.nav-item[href="/app-users"]')).not.toBeNull();
+  describe('sidebar menu (from MenuService)', () => {
+    it('renders the groups and items in the order the API returned, labelled "{Zh} {En}"', () => {
+      const { el } = render();
+
+      const groupLabels = Array.from(el.querySelectorAll('.nav-group .nav-label')).map((g) => g.textContent?.trim());
+      expect(groupLabels).toEqual(['首頁 Home', '系統管理 Admin', '課程管理 Course']);
+      const links = Array.from(el.querySelectorAll<HTMLAnchorElement>('a.nav-item'));
+      expect(links.map((a) => a.getAttribute('href'))).toEqual([
+        '/featured-promo-items', '/app-roles', '/app-users', '/courses', '/partners',
+      ]);
+      expect(links[1].textContent?.trim()).toBe('角色 AppRole');
+      expect(links[4].textContent?.trim()).toBe('合作廠商 Partner');
     });
 
-    it('is hidden for users without the Admin role, other groups stay', () => {
-      const el = render(['Editor', 'User']);
+    it('shows each entry\'s icon, and none when the icon is null', () => {
+      const { el } = render();
+
+      expect(adminGroup(el)!.querySelector('i')!.className).toBe('pi pi-shield');
+      expect(el.querySelector('a.nav-item[href="/app-roles"] i')!.className).toBe('pi pi-id-card');
+      expect(el.querySelector('a.nav-item[href="/partners"] i')!.className).toBe('');
+    });
+
+    it('shows only what the API returned: no 系統管理 group for a non-Admin menu', () => {
+      groups.set([adminMenu[0], adminMenu[2]]);
+      const { el } = render();
+
       expect(adminGroup(el)).toBeUndefined();
       expect(el.querySelector('a.nav-item[href="/app-roles"]')).toBeNull();
-      expect(el.querySelector('a.nav-item[href="/app-users"]')).toBeNull();
-      expect(el.querySelector('a.nav-item[href="/publish-statuses"]')).toBeNull();
-      expect(el.querySelector('a.nav-item[href="/featured-promo-items"]')).not.toBeNull();
       expect(el.querySelector('a.nav-item[href="/courses"]')).not.toBeNull();
     });
 
-    it('is hidden for a user with no roles', () => {
-      expect(adminGroup(render([]))).toBeUndefined();
+    it('renders no menu entries for an empty menu, but keeps the user panel', () => {
+      groups.set([]);
+      const { el } = render();
+
+      expect(el.querySelectorAll('.nav-group').length).toBe(0);
+      expect(el.querySelector('[data-testid="my-profile-link"]')).not.toBeNull();
     });
 
-    it('follows the signed-in user when it changes', () => {
-      const fixture = TestBed.createComponent(App);
-      fixture.detectChanges();
-      const el = fixture.nativeElement as HTMLElement;
+    it('follows the menu when it is reloaded', () => {
+      const { fixture, el } = render();
       expect(adminGroup(el)).toBeDefined();
 
-      user.set(fakeAuthUser({ roles: ['User'] }));
+      groups.set([adminMenu[2]]);
       fixture.detectChanges();
+
       expect(adminGroup(el)).toBeUndefined();
+      expect(el.querySelectorAll('.nav-group').length).toBe(1);
+    });
+
+    it('keeps a collapsed group collapsed when the menu reloads', () => {
+      const { fixture, el } = render();
+      adminGroup(el)!.click();
+      fixture.detectChanges();
+
+      groups.set(adminMenu.map((g) => ({ ...g, items: [...g.items] })));
+      fixture.detectChanges();
+
+      expect(el.querySelector('a.nav-item[href="/app-roles"]')).toBeNull();
+      expect(adminGroup(el)!.getAttribute('aria-expanded')).toBe('false');
     });
   });
 
@@ -125,42 +182,6 @@ describe('App', () => {
   it('should create the app', () => {
     const fixture = TestBed.createComponent(App);
     expect(fixture.componentInstance).toBeTruthy();
-  });
-
-  it('renders the 系統管理 Admin group with the 角色 AppRole menu item', () => {
-    const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
-    const el = fixture.nativeElement as HTMLElement;
-
-    expect(adminGroup(el)).toBeDefined();
-    const link = el.querySelector<HTMLAnchorElement>('a.nav-item[href="/app-roles"]');
-    expect(link?.textContent).toContain('角色 AppRole');
-    expect(link?.getAttribute('href')).toBe('/app-roles');
-  });
-
-  it('renders the 課程管理 Course group with the 合作廠商 Partner menu item', () => {
-    const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
-    const el = fixture.nativeElement as HTMLElement;
-
-    const groups = Array.from(el.querySelectorAll('.nav-group')).map((g) => g.textContent?.trim());
-    expect(groups).toContain('課程管理 Course');
-    const link = el.querySelector<HTMLAnchorElement>('a.nav-item[href="/partners"]');
-    expect(link?.textContent).toContain('合作廠商 Partner');
-    const groupLink = el.querySelector<HTMLAnchorElement>('a.nav-item[href="/course-groups"]');
-    expect(groupLink?.textContent).toContain('課程群組 Course Group');
-    const courseLink = el.querySelector<HTMLAnchorElement>('a.nav-item[href="/courses"]');
-    expect(courseLink?.textContent).toContain('課程 Course');
-  });
-
-  it('renders the 首頁 Home group first, with the 上稿作業 FeaturedPromoItem menu item', () => {
-    const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
-    const el = fixture.nativeElement as HTMLElement;
-
-    expect(el.querySelector('.nav-group')?.textContent).toContain('首頁 Home');
-    const link = el.querySelector<HTMLAnchorElement>('a.nav-item[href="/featured-promo-items"]');
-    expect(link?.textContent).toContain('上稿作業 FeaturedPromoItem');
   });
 
   it('collapses and expands one menu group without affecting the others', () => {

@@ -5,6 +5,7 @@ import { Component } from '@angular/core';
 import { MessageService } from 'primeng/api';
 import { environment } from '@env/environment';
 import { AUTH_STORAGE_KEY, AuthService } from '@core/services/auth.service';
+import { MY_MENU_URL } from '@core/services/menu.service';
 import { fakeLoginResponse } from '@core/testing/auth-testing';
 import { clickPButton, provideTestingDefaults } from '@core/testing/test-providers';
 import { App } from '../../../app';
@@ -145,6 +146,7 @@ describe('MyProfile', () => {
 
     const host = TestBed.createComponent(ShellHost);
     host.detectChanges();
+    ctrl.expectOne(MY_MENU_URL).flush([]); // the shell loads the signed-in user's menu once
     const root = host.nativeElement as HTMLElement;
     const shellName = () => root.querySelector('[data-testid="current-user"] .user-name')?.textContent?.trim();
     expect(shellName()).toBe('Helen Lin');

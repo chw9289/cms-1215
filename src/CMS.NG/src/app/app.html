@@ -12,22 +12,22 @@
     </div>
 
     <nav class="nav">
-      @for (group of visibleNavGroups(); track group.label) {
+      @for (group of menu.groups(); track group.pkid) {
         <button type="button" class="nav-group" (click)="toggleGroup(group)"
-                [attr.aria-expanded]="group.expanded" [title]="group.label">
-          <i [class]="group.icon"></i>
+                [attr.aria-expanded]="isExpanded(group)" [title]="menuLabel(group)">
+          <i [class]="group.icon ?? ''"></i>
           @if (!collapsed()) {
-            <span class="nav-label">{{ group.label }}</span>
-            <i class="pi chevron" [class.pi-chevron-down]="group.expanded" [class.pi-chevron-right]="!group.expanded"></i>
+            <span class="nav-label">{{ menuLabel(group) }}</span>
+            <i class="pi chevron" [class.pi-chevron-down]="isExpanded(group)" [class.pi-chevron-right]="!isExpanded(group)"></i>
           }
         </button>
-        @if (group.expanded && !collapsed()) {
+        @if (isExpanded(group) && !collapsed()) {
           <ul class="nav-items">
-            @for (item of group.items; track item.route) {
+            @for (item of group.items; track item.pkid) {
               <li>
                 <a [routerLink]="item.route" routerLinkActive="active" class="nav-item">
-                  <i [class]="item.icon"></i>
-                  <span>{{ item.label }}</span>
+                  <i [class]="item.icon ?? ''"></i>
+                  <span>{{ menuLabel(item) }}</span>
                 </a>
               </li>
             }

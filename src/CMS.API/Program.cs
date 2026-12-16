@@ -21,6 +21,7 @@ builder.Services.AddScoped<ICourseGroupRepository, CourseGroupRepository>();
 builder.Services.AddScoped<ICourseRepository, CourseRepository>();
 builder.Services.AddScoped<IFeaturedPromoItemRepository, FeaturedPromoItemRepository>();
 builder.Services.AddScoped<ILookupRepository, LookupRepository>();
+builder.Services.AddScoped<IMenuRepository, MenuRepository>();
 
 // JWT bearer auth: every endpoint requires a valid token unless marked [AllowAnonymous] (only POST /api/auth/login).
 builder.Services.AddHttpContextAccessor();

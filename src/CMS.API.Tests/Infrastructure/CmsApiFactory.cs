@@ -25,6 +25,7 @@ public class CmsApiFactory : WebApplicationFactory<Program>
     public FakeCourseGroupRepository CourseGroups { get; } = new();
     public FakeCourseRepository Courses { get; }
     public FakeFeaturedPromoItemRepository FeaturedPromoItems { get; } = new();
+    public FakeMenuRepository Menu { get; } = new();
 
     public CmsApiFactory() => Courses = new FakeCourseRepository(Partners, CourseGroups, PublishStatuses);
 
@@ -49,6 +50,8 @@ public class CmsApiFactory : WebApplicationFactory<Program>
             services.AddSingleton<ICourseRepository>(Courses);
             services.RemoveAll<IFeaturedPromoItemRepository>();
             services.AddSingleton<IFeaturedPromoItemRepository>(FeaturedPromoItems);
+            services.RemoveAll<IMenuRepository>();
+            services.AddSingleton<IMenuRepository>(Menu);
             services.RemoveAll<ILookupRepository>();
             services.AddSingleton<ILookupRepository>(
                 new FakeLookupRepository(AppRoles, PublishStatuses, Partners, CourseGroups, Courses));
