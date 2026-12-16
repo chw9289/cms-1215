@@ -125,6 +125,21 @@ public class MenuRepository(IDbConnectionFactory db) : IMenuRepository
         return await conn.ExecuteAsync("DELETE FROM MenuItem WHERE pkid = @pkid", new { pkid }) > 0;
     }
 
+    // ---------- Menu grants ----------
+
+    public async Task ReplaceGrantsAsync(string roleId, IReadOnlyCollection<int> itemPkids)
+    {
+        using var conn = db.CreateConnection();
+        conn.Open();
+        using var tx = conn.BeginTransaction();
+        await conn.ExecuteAsync("DELETE FROM AppRoleMenuItem WHERE RoleId = @roleId", new { roleId }, tx);
+        if (itemPkids.Count > 0)
+            await conn.ExecuteAsync(
+                "INSERT INTO AppRoleMenuItem (RoleId, MenuItem_pkid) VALUES (@roleId, @pkid)",
+                itemPkids.Select(pkid => new { roleId, pkid }), tx);
+        tx.Commit();
+    }
+
     // ---------- Order ----------
 
     public Task SetGroupOrderAsync(IReadOnlyList<int> groupPkids)

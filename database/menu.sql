@@ -107,3 +107,15 @@ BEGIN
 		FROM [dbo].[MenuItem] WHERE MenuGroup_pkid = @adminGroup;
 END
 GO
+
+-- 選單權限 Menu authorization (Admin only, like the Menu editor).
+IF NOT EXISTS (SELECT 1 FROM [dbo].[MenuItem] WHERE Route = N'/menu-authorizations')
+BEGIN
+	DECLARE @adminGroup int = (SELECT MenuGroup_pkid FROM [dbo].[MenuItem] WHERE Route = N'/menu-groups');
+	IF @adminGroup IS NULL SELECT TOP 1 @adminGroup = pkid FROM [dbo].[MenuGroup] WHERE LabelEn = N'Admin' ORDER BY pkid;
+	IF @adminGroup IS NOT NULL
+		INSERT INTO [dbo].[MenuItem] (MenuGroup_pkid, LabelZh, LabelEn, Route, Icon, DisplayOrder)
+		SELECT @adminGroup, N'選單權限', N'Menu Auth', N'/menu-authorizations', N'pi pi-lock', ISNULL(MAX(DisplayOrder), 0) + 1
+		FROM [dbo].[MenuItem] WHERE MenuGroup_pkid = @adminGroup;
+END
+GO

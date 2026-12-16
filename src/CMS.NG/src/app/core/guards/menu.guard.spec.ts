@@ -8,7 +8,7 @@ import { MessageService } from 'primeng/api';
 import { ADMIN_ROLE, AuthService, AuthUser } from '@core/services/auth.service';
 import { MY_MENU_URL, MenuService, UserMenuGroup } from '@core/services/menu.service';
 import { fakeAuthUser } from '@core/testing/auth-testing';
-import { MenuRouteData, landingGuard, menuGuard } from './menu.guard';
+import { MenuRouteData, landingGuard, menuGuard, roleLockedRoutes } from './menu.guard';
 
 @Component({ template: 'page' })
 class Page {}
@@ -171,5 +171,34 @@ describe('menuGuard / landingGuard', () => {
     );
     expect(result).toBeTrue();
     expect(toast).not.toHaveBeenCalled();
+  });
+});
+
+describe('roleLockedRoutes', () => {
+  it('maps the first segment of every route with requiredRole to that role, at any depth', () => {
+    const locked = roleLockedRoutes([
+      { path: 'login' },
+      {
+        path: '',
+        children: [
+          { path: '', children: [] },
+          { path: 'courses', children: [{ path: ':id/edit' }] },
+          { path: 'menu-groups', data: { requiredRole: 'Admin' } },
+          { path: 'reports', children: [{ path: 'secret', data: { requiredRole: 'Auditor' } }] },
+          { path: '**', data: { requiredRole: 'Admin' } },
+        ],
+      },
+    ]);
+
+    expect([...locked]).toEqual([['/menu-groups', 'Admin'], ['/reports', 'Auditor']]);
+  });
+
+  it('reads the real route table: both menu pages are Admin-only', async () => {
+    const { routes } = await import('../../app.routes');
+    const locked = roleLockedRoutes(routes);
+
+    expect(locked.get('/menu-groups')).toBe('Admin');
+    expect(locked.get('/menu-authorizations')).toBe('Admin');
+    expect(locked.has('/courses')).toBeFalse();
   });
 });

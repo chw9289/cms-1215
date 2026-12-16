@@ -100,9 +100,18 @@ public class FakeAppRoleRepository : IAppRoleRepository
         }
     }
 
+    /// <summary>Called with the RoleId of each deleted role (the factory wires the FK cascade to menu grants).</summary>
+    public Action<string>? RoleDeleted { get; set; }
+
     public Task<bool> DeleteAsync(int pkid)
     {
+        string? roleId;
         lock (_lock)
-            return Task.FromResult(_roles.RemoveAll(r => r.Pkid == pkid) > 0);
+        {
+            roleId = _roles.SingleOrDefault(r => r.Pkid == pkid)?.RoleId;
+            _roles.RemoveAll(r => r.Pkid == pkid);
+        }
+        if (roleId is not null) RoleDeleted?.Invoke(roleId);
+        return Task.FromResult(roleId is not null);
     }
 }

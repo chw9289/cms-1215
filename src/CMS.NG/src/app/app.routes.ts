@@ -191,6 +191,14 @@ const protectedRoutes: Routes = [
     loadComponent: () => import('@features/menu-groups/menu-editor/menu-editor').then((m) => m.MenuEditor),
   },
   {
+    // 選單權限: pick a role, tick the menu items it may see.
+    path: 'menu-authorizations',
+    title: '選單權限 Menu Auth',
+    data: adminOnly,
+    loadComponent: () =>
+      import('@features/menu-authorizations/menu-authorization/menu-authorization').then((m) => m.MenuAuthorization),
+  },
+  {
     // The signed-in user's own profile (every role).
     path: 'profile',
     title: '個人資料 My Profile',

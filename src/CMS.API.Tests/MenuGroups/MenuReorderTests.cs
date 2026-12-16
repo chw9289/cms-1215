@@ -107,7 +107,7 @@ public class MenuReorderTests : IDisposable
         await _client.PutAsJsonAsync(ItemOrder(FakeMenuRepository.CourseGroup), new[] { 7, 6, 5 });
 
         var admin = (await TreeAsync()).Single(g => g.Pkid == FakeMenuRepository.AdminGroup);
-        Assert.Equal(["/app-roles", "/app-users", "/publish-statuses", "/menu-groups"], admin.Items.Select(i => i.Route));
+        Assert.Equal(["/app-roles", "/app-users", "/publish-statuses", "/menu-groups", "/menu-authorizations"], admin.Items.Select(i => i.Route));
     }
 
     [Theory]

@@ -37,6 +37,7 @@ public class FakeMenuRepository : IMenuRepository
 
         // Added after the initial seed (no grants), as in database/menu.sql.
         AddItem(admin, "選單管理", "Menu", "/menu-groups", "pi pi-bars", 4);
+        AddItem(admin, "選單權限", "Menu Auth", "/menu-authorizations", "pi pi-lock", 5);
     }
 
     /// <summary>RoleIds that hold a grant on the item (for asserting cascades).</summary>
@@ -92,6 +93,12 @@ public class FakeMenuRepository : IMenuRepository
     public void Grant(string roleId, int itemPkid)
     {
         lock (_lock) _grants.Add((roleId, itemPkid));
+    }
+
+    /// <summary>Mirrors FK_AppRoleMenuItem_AppRole ON DELETE CASCADE.</summary>
+    public void RemoveRole(string roleId)
+    {
+        lock (_lock) _grants.RemoveAll(g => string.Equals(g.RoleId, roleId, StringComparison.OrdinalIgnoreCase));
     }
 
     public void Revoke(string roleId, int itemPkid)
@@ -232,6 +239,16 @@ public class FakeMenuRepository : IMenuRepository
         Pkid = i.Pkid, MenuGroupPkid = i.MenuGroupPkid, LabelZh = i.LabelZh, LabelEn = i.LabelEn,
         Route = i.Route, Icon = i.Icon, DisplayOrder = i.DisplayOrder, IsActive = i.IsActive,
     };
+
+    public Task ReplaceGrantsAsync(string roleId, IReadOnlyCollection<int> itemPkids)
+    {
+        lock (_lock)
+        {
+            _grants.RemoveAll(g => string.Equals(g.RoleId, roleId, StringComparison.OrdinalIgnoreCase));
+            _grants.AddRange(itemPkids.Select(p => (roleId, p)));
+        }
+        return Task.CompletedTask;
+    }
 
     public Task SetGroupOrderAsync(IReadOnlyList<int> groupPkids)
     {

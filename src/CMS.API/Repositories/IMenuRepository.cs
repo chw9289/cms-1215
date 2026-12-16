@@ -43,6 +43,11 @@ public interface IMenuRepository
     /// <summary>Deletes the item and its menu grants; false when missing.</summary>
     Task<bool> DeleteItemAsync(int pkid);
 
+    // ---------- Menu grants ----------
+
+    /// <summary>Replaces every menu grant of the role with <paramref name="itemPkids"/>, in one transaction.</summary>
+    Task ReplaceGrantsAsync(string roleId, IReadOnlyCollection<int> itemPkids);
+
     // ---------- Order ----------
 
     /// <summary>Sets every group's DisplayOrder to its 1-based position in <paramref name="groupPkids"/>, in one transaction.</summary>

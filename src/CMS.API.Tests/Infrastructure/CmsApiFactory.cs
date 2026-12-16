@@ -27,7 +27,11 @@ public class CmsApiFactory : WebApplicationFactory<Program>
     public FakeFeaturedPromoItemRepository FeaturedPromoItems { get; } = new();
     public FakeMenuRepository Menu { get; } = new();
 
-    public CmsApiFactory() => Courses = new FakeCourseRepository(Partners, CourseGroups, PublishStatuses);
+    public CmsApiFactory()
+    {
+        Courses = new FakeCourseRepository(Partners, CourseGroups, PublishStatuses);
+        AppRoles.RoleDeleted = Menu.RemoveRole; // FK_AppRoleMenuItem_AppRole ON DELETE CASCADE
+    }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {

@@ -28,7 +28,8 @@ describe('MenuService', () => {
     return service;
   }
 
-  afterEach(() => http.verify());
+  beforeEach(() => (http = undefined as unknown as HttpTestingController));
+  afterEach(() => { if (http) http.verify(); }); // tests that never call create() have no backend
 
   it('loads GET /menu-groups/mine when a session is already signed in', () => {
     const service = create(fakeAuthUser());

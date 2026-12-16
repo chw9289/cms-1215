@@ -15,6 +15,10 @@ public static class MenuMessages
     public const string GroupOrderMismatch = "排序清單須列出每個選單群組各一次";
     public const string ItemOrderMismatch = "排序清單須列出此群組的每個選單項目各一次";
 
+    public const string AdminNeedsNoGrants = "Admin 角色可看到所有選單項目，不需授權";
+
+    public static string UnknownItems(IEnumerable<int> pkids) => $"選單項目不存在：{string.Join(", ", pkids)}";
+
     public static string RouteExists(string route) => $"路徑 '{route}' 已存在";
 
     public static string GroupNotEmpty(string labelZh, int count)

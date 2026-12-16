@@ -1,0 +1,58 @@
+.role-field {
+  max-width: 28rem;
+}
+
+.notice {
+  margin-top: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: 6px;
+  background: var(--p-highlight-background);
+  color: var(--p-highlight-color);
+}
+
+.unsaved {
+  align-self: center;
+  color: var(--p-orange-600, #ea580c);
+  font-size: 0.9rem;
+}
+
+.group + .group {
+  margin-top: 1rem;
+}
+
+.group-row,
+.item-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.group-label {
+  font-weight: 600;
+}
+
+.items {
+  list-style: none;
+  margin: 0.25rem 0 0;
+  padding-left: 1.75rem;
+}
+
+.item-row {
+  padding: 0.25rem 0;
+}
+
+.item-row.inactive label {
+  color: var(--p-text-muted-color);
+}
+
+.route {
+  margin-left: 0.5rem;
+  font-family: monospace;
+  font-size: 0.85rem;
+  color: var(--p-text-muted-color);
+}
+
+.locked {
+  font-size: 0.85rem;
+  color: var(--p-text-muted-color);
+}

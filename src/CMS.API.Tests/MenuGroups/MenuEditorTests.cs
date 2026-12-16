@@ -387,7 +387,7 @@ public class MenuEditorAuthorizationTests : IDisposable
         Assert.Equal("Partner", _factory.Menu.Item(6).LabelEn);
         Assert.Equal("課程管理", _factory.Menu.Group(3).LabelZh);
         Assert.Equal(3, (await _factory.Menu.GetTreeAsync()).Count);
-        Assert.Equal(8, (await _factory.Menu.GetTreeAsync()).Sum(g => g.Items.Count));
+        Assert.Equal(9, (await _factory.Menu.GetTreeAsync()).Sum(g => g.Items.Count));
     }
 
     [Theory]
