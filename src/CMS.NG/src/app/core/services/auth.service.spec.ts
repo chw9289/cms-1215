@@ -154,6 +154,40 @@ describe('AuthService', () => {
     });
   });
 
+  describe('changePassword()', () => {
+    const URL = `${environment.apiUrl}/auth/change-password`;
+    const body = { currentPassword: 'S3cret!pw', newPassword: 'N3w-Passw0rd', confirmPassword: 'N3w-Passw0rd' };
+
+    it('POSTs only the three password fields and leaves the session as it is', () => {
+      const login = fakeLoginResponse({ userId: 'helen' });
+      sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(login));
+      const auth = create();
+      let done = false;
+
+      auth.changePassword(body).subscribe({ complete: () => (done = true) });
+      const req = ctrl.expectOne(URL);
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual(body);
+      req.flush(null, { status: 204, statusText: 'No Content' });
+
+      expect(done).toBeTrue();
+      expect(JSON.parse(sessionStorage.getItem(AUTH_STORAGE_KEY)!)).toEqual(login);
+      expect(auth.isAuthenticated()).toBeTrue();
+    });
+
+    it('passes a 400 through to the caller', () => {
+      sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(fakeLoginResponse()));
+      const auth = create();
+      let error: HttpErrorResponse | undefined;
+
+      auth.changePassword({ ...body, currentPassword: 'wrong' }).subscribe({ error: (e) => (error = e) });
+      ctrl.expectOne(URL).flush({ errors: { CurrentPassword: ['x'] } }, { status: 400, statusText: 'Bad Request' });
+
+      expect(error?.status).toBe(400);
+      expect(auth.isAuthenticated()).toBeTrue();
+    });
+  });
+
   it('isAuthenticated() turns false when the stored token is removed from session storage', () => {
     sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(fakeLoginResponse()));
     const auth = create();

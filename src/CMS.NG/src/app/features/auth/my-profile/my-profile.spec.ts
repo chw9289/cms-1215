@@ -60,10 +60,21 @@ describe('MyProfile', () => {
     const chips = Array.from(el.querySelectorAll('[data-testid="role-chip"]')).map((c) => c.textContent?.trim());
     expect(chips).toEqual(['Admin', 'Editor']);
 
-    const inputs = Array.from(el.querySelectorAll<HTMLInputElement>('input, select, textarea'));
+    const profileForm = el.querySelector('form:not([data-testid="change-password-form"])')!;
+    const inputs = Array.from(profileForm.querySelectorAll<HTMLInputElement>('input, select, textarea'));
     expect(inputs.map((i) => i.id)).toEqual(['userName']);
     expect(inputs[0].value).toBe('Helen Lin');
     expect(el.querySelector('p-multiselect, p-checkbox')).toBeNull();
+  });
+
+  it('shows the separate Change Password form below the profile', () => {
+    render();
+
+    const form = el.querySelector('app-change-password [data-testid="change-password-form"]');
+    expect(form).not.toBeNull();
+    expect(form?.closest('form:not([data-testid="change-password-form"])')).toBeNull(); // not nested
+    expect(Array.from(form!.querySelectorAll<HTMLInputElement>('input')).map((i) => i.id))
+      .toEqual(['currentPassword', 'newPassword', 'confirmPassword']);
   });
 
   it('says so when the user has no roles', () => {

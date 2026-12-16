@@ -81,6 +81,51 @@ public class AuthController(IAppUserRepository users, AccessTokenService tokens)
         return Ok(new ProfileResponse { UserId = userId, UserName = userName });
     }
 
+    /// <summary>
+    /// Changes the signed-in user's password (user = the JWT's <c>userId</c> claim, never the body). In order:
+    /// the current password must hash (SHA-256) to the stored PasswordHash, the new password must pass
+    /// <see cref="PasswordPolicy"/>, and the confirmation must match. Any failure is a 400 validation problem
+    /// keyed by the offending field, and nothing changes. A wrong current password is 400, not 401, so the
+    /// client does not mistake it for an expired session and sign out. On success PasswordHash = SHA-256(new)
+    /// and PasswordUpdatedTime = now (UTC); 204. The current token stays valid.
+    /// </summary>
+    [HttpPost("change-password")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request)
+    {
+        var userId = User.FindFirst(AccessTokenService.UserIdClaim)?.Value;
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+        var credential = await users.GetCredentialAsync(userId);
+        if (credential is null) return NotFound();
+
+        if (string.IsNullOrEmpty(request.CurrentPassword)
+            || !HashEquals(credential.PasswordHash, DefaultPasswordHasher.ComputeHash(request.CurrentPassword)))
+            return PasswordError(nameof(ChangePasswordRequest.CurrentPassword), CurrentPasswordIncorrectMessage);
+
+        if (!PasswordPolicy.IsComplex(request.NewPassword))
+            return PasswordError(nameof(ChangePasswordRequest.NewPassword), PasswordPolicy.ComplexityMessage);
+
+        if (!string.Equals(request.NewPassword, request.ConfirmPassword, StringComparison.Ordinal))
+            return PasswordError(nameof(ChangePasswordRequest.ConfirmPassword), PasswordMismatchMessage);
+
+        if (!await users.ChangePasswordAsync(credential.UserId, DefaultPasswordHasher.ComputeHash(request.NewPassword!)))
+            return NotFound();
+        return NoContent();
+    }
+
+    public const string CurrentPasswordIncorrectMessage = "目前密碼不正確 (Current password is incorrect.)";
+    public const string PasswordMismatchMessage = "新密碼與確認新密碼不一致 (New password and confirmation do not match.)";
+
+    private ActionResult PasswordError(string field, string message)
+    {
+        ModelState.AddModelError(field, message);
+        return ValidationProblem(ModelState);
+    }
+
     private UnauthorizedObjectResult InvalidCredentials() => Unauthorized(new { message = InvalidCredentialsMessage });
 
     /// <summary>Constant-time compare of hex hashes, ignoring hex letter case in the stored value.</summary>

@@ -21,6 +21,10 @@ public interface IAppUserRepository
     /// <summary>Self-service profile edit: sets only UserName for the given UserId; false when the user does not exist.</summary>
     Task<bool> UpdateUserNameAsync(string userId, string userName);
 
+    /// <summary>Self-service password change: sets PasswordHash and PasswordUpdatedTime for the given UserId;
+    /// false when the user does not exist. The caller has already verified the current password.</summary>
+    Task<bool> ChangePasswordAsync(string userId, string passwordHash);
+
     Task<bool> DeleteAsync(int pkid);
 
     /// <summary>Login lookup by UserId (DB collation decides case): includes PasswordHash and RoleIds. Server-side only.</summary>

@@ -135,6 +135,14 @@ public class AppUserRepository(IDbConnectionFactory db) : IAppUserRepository
             new { userId, userName }) > 0;
     }
 
+    public async Task<bool> ChangePasswordAsync(string userId, string passwordHash)
+    {
+        using var conn = db.CreateConnection();
+        return await conn.ExecuteAsync(
+            "UPDATE AppUser SET PasswordHash = @passwordHash, PasswordUpdatedTime = GETUTCDATE() WHERE UserId = @userId",
+            new { userId, passwordHash }) > 0;
+    }
+
     public async Task<bool> DeleteAsync(int pkid)
     {
         using var conn = db.CreateConnection();

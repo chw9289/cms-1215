@@ -30,6 +30,14 @@ export interface AuthUser {
 export const AUTH_STORAGE_KEY = 'cms-auth';
 export const LOGIN_URL = `${environment.apiUrl}/auth/login`;
 export const PROFILE_URL = `${environment.apiUrl}/auth/profile`;
+export const CHANGE_PASSWORD_URL = `${environment.apiUrl}/auth/change-password`;
+
+/** POST /api/auth/change-password body: plain-text passwords only (never a hash). */
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
+}
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -68,6 +76,14 @@ export class AuthService {
         return updated;
       }),
     );
+  }
+
+  /**
+   * Changes the signed-in user's password (the API takes the user from the bearer token).
+   * A wrong current password is a 400 (not 401), so it never signs the user out; the token stays valid.
+   */
+  changePassword(request: ChangePasswordRequest): Observable<void> {
+    return this.http.post<void>(CHANGE_PASSWORD_URL, request);
   }
 
   /** Signs out and clears all of sessionStorage (also the saved list filters of this tab). */

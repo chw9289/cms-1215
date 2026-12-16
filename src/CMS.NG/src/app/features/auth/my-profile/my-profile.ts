@@ -5,6 +5,7 @@ import { ButtonModule } from 'primeng/button';
 import { ChipModule } from 'primeng/chip';
 import { InputTextModule } from 'primeng/inputtext';
 import { AuthService } from '@core/services/auth.service';
+import { ChangePassword } from '../change-password/change-password';
 
 /** Required, ignoring surrounding whitespace (the API trims and rejects blank names). */
 export function notBlank(control: AbstractControl<string>): ValidationErrors | null {
@@ -13,11 +14,11 @@ export function notBlank(control: AbstractControl<string>): ValidationErrors | n
 
 /**
  * 個人資料 My Profile: the signed-in user's UserId and roles (read-only, from the session)
- * and their own UserName, the only editable field.
+ * and their own UserName, the only editable field; below it, the separate 變更密碼 form.
  */
 @Component({
   selector: 'app-my-profile',
-  imports: [ReactiveFormsModule, ButtonModule, ChipModule, InputTextModule],
+  imports: [ReactiveFormsModule, ButtonModule, ChipModule, InputTextModule, ChangePassword],
   templateUrl: './my-profile.html',
 })
 export class MyProfile {

@@ -149,6 +149,19 @@ public class FakeAppUserRepository : IAppUserRepository
         }
     }
 
+    public Task<bool> ChangePasswordAsync(string userId, string passwordHash)
+    {
+        lock (_lock)
+        {
+            // Case-insensitive like the default SQL Server collation.
+            var row = _rows.FirstOrDefault(r => string.Equals(r.User.UserId, userId, StringComparison.OrdinalIgnoreCase));
+            if (row is null) return Task.FromResult(false);
+            row.PasswordHash = passwordHash;
+            row.User.PasswordUpdatedTime = DateTime.UtcNow;
+            return Task.FromResult(true);
+        }
+    }
+
     public Task<bool> DeleteAsync(int pkid)
     {
         lock (_lock)

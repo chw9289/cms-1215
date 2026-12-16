@@ -39,3 +39,7 @@
     </section>
   }
 </form>
+
+@if (auth.user()) {
+  <app-change-password />
+}
