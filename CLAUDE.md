@@ -29,3 +29,17 @@ cd src/CMS.NG; npx ng test --watch=false --browsers=ChromeHeadless
 - Feature work (CRUD, list/detail/form, sidebar, lookups): `docs/feature-conventions.md`
 - Writing a feature spec: `spec/feature-spec.template.md`
 - Setup, ports, connection string, package pins, env issues: `docs/setup-notes.md`
+
+## Agent skills
+
+### Issue tracker
+
+GitHub Issues on `chw9289/cms-1215` via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default triage labels, plus `spec` for spec tickets. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.
