@@ -1,6 +1,6 @@
 ---
 name: crud
-description: Generate a feature spec from a DB table schema then scaffold the full CRUD feature (backend models/repo/controller + frontend list/detail/form/route/sidebar). Use when asked to "build CRUD for X", "scaffold X", "add X entity", or "create feature for X table".
+description: Generate a feature spec from a DB table schema then scaffold the full CRUD feature (backend models/repo/controller + frontend list/detail/form/route + menu item). Use when asked to "build CRUD for X", "scaffold X", "add X entity", or "create feature for X table".
 ---
 
 # /crud — Generate spec then build CRUD for an entity
@@ -13,7 +13,7 @@ then build all backend and frontend CRUD files.
 Parse from the raw args string:
 - `TABLE=<PascalCase>` — C# model name (e.g. `PageDescription`)
 - `SUB_SYSTEM=<name>` — database sub-system folder (e.g. `admin`, `home`, `course`)
-- `MENU_GROUP="<label>"` — sidebar nav group label (e.g. `"Administration"`)
+- `MENU_GROUP="<label>"` — menu group the feature's menu item goes in, matched on its `LabelZh` or `LabelEn` (e.g. `"課程管理"`)
 - `API_PROJECT=<name>` — API project folder name (e.g. `MyApp.API`); auto-detected if omitted
 - `NG_PROJECT=<name>` — Angular project folder name (e.g. `MyApp.NG`); auto-detected if omitted
 - Any remaining tokens are treated as column display-name hints, one per token,
@@ -61,7 +61,7 @@ If detection is ambiguous (multiple matches), stop and ask the user to supply th
    - Frontend route table and Angular model interface
    - List component: columns, filter drawer layout, sort defaults
    - Form layout: one p-control per field with appropriate PrimeNG widget
-   - Sidebar placement: which nav group, new group or existing
+   - Menu item: menu group (existing or new), `LabelZh` / `LabelEn`, route, PrimeIcons icon
    - Tests: backend xUnit controller/repository tests and frontend Angular
      service + component `.spec.ts` files to generate
    - Files to create/modify summary table (backend + frontend + tests)
@@ -128,8 +128,9 @@ Build in this order:
     - No `RowAuditBadgeComponent` (does not exist yet)
 11. **Lazy route** — add to `{NG_PROJECT}/src/app/app.routes.ts`
     (route order: `/new` before `/:id`)
-12. **Sidebar entry** — add to `navGroups` in `{NG_PROJECT}/src/app/app.ts` under
-    MENU_GROUP (create new group if it doesn't exist); `app.html` renders from it
+12. **Menu item** — append its insert to `database/menu.sql` under MENU_GROUP (adding the group if it is new),
+    following `docs/feature-conventions.md` (Layout → Menu item). It starts with no grants: tell the user
+    to run the script and grant the item to roles on 選單權限.
 13. **Lookup endpoint** (if this table is used as an FK target elsewhere) —
     add to `{API_PROJECT}/Controllers/LookupsController.cs` and
     `{NG_PROJECT}/src/app/core/services/lookup.service.ts`

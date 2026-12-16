@@ -37,8 +37,8 @@
   - `p-datepicker [timeOnly]="true"` for `time` columns; `parseTime`/`toTimeStr` helpers
   - `p-multiselect` for n-n: `[maxSelectedLabels]="9999"`; wrap chips via `::ng-deep`
 
-  ### Sidebar nav
-  - Add entry under the appropriate group in `navGroups` in `app.ts` (`app.html` renders from it; don't edit it)
+  ### Menu item
+  - Append the feature's menu item to `database/menu.sql` as described in `docs/feature-conventions.md` (Layout → Menu item)
   
  
   ## Special Types

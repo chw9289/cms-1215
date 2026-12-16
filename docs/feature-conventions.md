@@ -19,7 +19,12 @@ Where this file and that one differ, this file reflects the actual code.
 
 - Model + service live with the feature: `features/{plural}/{entity}.model.ts`, `{entity}.service.ts`
   (not `core/models`). Shared dropdown lists: `core/services/lookup.service.ts`.
-- Sidebar: add the entry to `navGroups` in `src/app/app.ts` (`app.html` renders from it).
+- Menu item: the sidebar is built from the database (`MenuGroup` / `MenuItem`, see `GLOSSARY.md`). Give a new
+  feature its menu item by appending an insert to `database/menu.sql`, below "Menu items added after the initial
+  seed", in the same shape as the 選單管理 / 選單權限 rows there: `IF NOT EXISTS` on `Route`, the group found by an
+  existing item's route (or its `LabelEn`), `DisplayOrder` = last in the group, no grants. `Route` is the feature's
+  first URL segment (`/course-groups`); it covers `/new`, `/:id`, `/:id/edit`. A new group goes in the same way,
+  `IF NOT EXISTS` on `LabelEn`. The item is Admin-only until an Admin grants it to roles on 選單權限.
 - Routes: `app.routes.ts`, lazy `loadComponent`, `new` before `:id`.
 
 ## Reference implementations
@@ -38,10 +43,11 @@ Where this file and that one differ, this file reflects the actual code.
 ## Auth
 
 - API: every endpoint requires a JWT (fallback policy); only `POST /api/auth/login` is `[AllowAnonymous]` (on the action, not the controller). The current user comes from the `userId` claim (`AccessTokenService.UserIdClaim`), never from the body — see `PUT /api/auth/profile`. Self-service errors the client must not treat as an expired session (e.g. a wrong current password in `POST /api/auth/change-password`) are 400, never 401 — any 401 signs the Angular app out. Password complexity lives in `PasswordPolicy` (API) and `isPasswordComplex` (Angular); keep them in step. Signing key: SysConfig `appConfig.symmetricSecurityKey` (>= 32 chars), read per request.
-- API tests: `CmsApiFactory` signs requests in via `TestAuthHandler`; use `new CmsApiFactory { UseRealJwt = true }` to exercise real tokens.
-- Angular: new routes go inside `protectedRoutes` in `app.routes.ts` (guarded by `authGuard`); `authInterceptor` adds the bearer token to `environment.apiUrl` calls, so services need nothing extra.
+- API tests: `CmsApiFactory` signs requests in as Admin via `TestAuthHandler`; to call as other roles use `new CmsApiFactory { UseRealJwt = true }` with `factory.CreateClientAsAsync(userId, roles…)` (`Infrastructure/RealJwt.cs`).
+- Angular: new routes go inside `protectedRoutes` in `app.routes.ts` (guarded by `authGuard` + `menuGuard`); `authInterceptor` adds the bearer token to `environment.apiUrl` calls, so services need nothing extra.
 - Angular session: the login profile lives in sessionStorage (per tab); logout and any 401 clear all of sessionStorage.
-- Sidebar: a `NavGroup` with `requiredRole` shows only to users holding that role claim (系統管理 Admin → `Admin`). This hides menus only. Admin-only API actions use `[Authorize(Policy = AuthPolicies.Admin)]` (role claim `Admin`, any case; non-Admin → 403), e.g. `POST /api/auth/reset-password`; in Angular gate the matching button with `auth.hasRole(ADMIN_ROLE)` (`@core/services/auth.service`). Other endpoints do not check roles yet.
+- Menu grants (ADR 0001): a user's sidebar is the menu items granted to any of their roles (`GET /api/menu-groups/mine`; the `Admin` role sees every active item). `menuGuard` fails closed: a page opens only when its first URL segment is an item of the user's menu. Route `data` (`MenuRouteData`): `{ menuFree: true }` for pages in no menu (My Profile); `{ requiredRole: ADMIN_ROLE }` for pages that need a role whatever the grants (the menu pages) — 選單權限 then shows that item locked. `''` and unknown URLs land on the user's first menu item.
+- Roles in the API: menu grants are UI authorization only. Admin-only API actions use `[Authorize(Policy = AuthPolicies.Admin)]` (role claim `Admin`, any case; non-Admin → 403), e.g. `POST /api/auth/reset-password` and every menu maintenance endpoint; in Angular gate the matching button with `auth.hasRole(ADMIN_ROLE)` (`@core/services/auth.service`). Other endpoints check no roles.
 
 ## Tests
 

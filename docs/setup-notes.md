@@ -4,7 +4,7 @@
 
 - .NET SDK 9 (pinned via `src/global.json` to 9.0.x; SDK 10 is also installed)
 - Node 24 / npm 11, Angular CLI 20
-- SQL Server Express instance `.\SQLEXPRESS` with database `CMS` (schema in `database/*.sql`)
+- SQL Server Express instance `.\SQLEXPRESS` with database `CMS` (schema in `database/*.sql`; run `database/menu.sql` after `auth.sql`: it needs `AppRole`, and is safe to re-run)
 - Chrome (Karma runs ChromeHeadless)
 
 ## Connection string
