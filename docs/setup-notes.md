@@ -24,11 +24,17 @@ Server=.\SQLEXPRESS;Database=CMS;Trusted_Connection=True;TrustServerCertificate=
 - CORS allows any loopback origin (`localhost`, `127.0.0.1`, any port)
 - Swagger UI is enabled in all environments
 
+## Package pins
+
+- `Microsoft.Data.SqlClient`: keep on 6.1.x (do not upgrade). 8.0.0 threw `PlatformNotSupportedException`
+  at runtime on this machine.
+
 ## Known issues / history
 
-- `Microsoft.Data.SqlClient` 8.0.0 threw `PlatformNotSupportedException` at runtime on this machine; pinned to 6.1.4.
 - `tsconfig.json` needs `baseUrl: "./"` for the esbuild builder to resolve the `@env/@core/@features` path aliases.
 - `npm install` warns about unapproved install scripts (`msgpackr-extract`); harmless for builds and tests.
+- No real Python on PATH (only the WindowsApps stub, which exits 49): use `node` for scripting.
+- A running `dotnet run` API locks `src/CMS.API/bin`; build/test elsewhere with `--artifacts-path`.
 
 ## Initial scaffold (2026-12-15)
 

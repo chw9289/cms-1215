@@ -1,0 +1,44 @@
+# Feature Conventions
+
+Read before adding or changing a feature. Base rules: `spec/code-gen.convention.md`.
+Where this file and that one differ, this file reflects the actual code.
+
+## Specs
+
+- Follow `spec/feature-spec.template.md`; save as `spec/{sub-system}/{Table}.md`.
+- `spec/ui-sample-*.png` are style references only.
+
+## Keys
+
+- Routes always use the surrogate `pkid` (`{id:int}`), even when the SQL PK is a string natural key —
+  so services need no `encodeURIComponent`.
+- Natural-key columns that are FK targets (`AppRole.RoleId`, `AppUser.UserId`) are set on create only:
+  disabled in the edit form, excluded from UPDATE, duplicate → 409.
+
+## Layout
+
+- Model + service live with the feature: `features/{plural}/{entity}.model.ts`, `{entity}.service.ts`
+  (not `core/models`). Shared dropdown lists: `core/services/lookup.service.ts`.
+- Sidebar: add the entry to `navGroups` in `src/app/app.ts` (`app.html` renders from it).
+- Routes: `app.routes.ts`, lazy `loadComponent`, `new` before `:id`.
+
+## Reference implementations
+
+- `app-roles` / `app-users` — string natural key, n-n via `AppUserRole`, query-param filter (`?roleId=`).
+- `courses` — FK lookups, bool + date-range filters, incoming query params from parent pages.
+
+## Patterns
+
+- No RowAudit infrastructure exists yet: skip audit logging and `RowAuditBadgeComponent`.
+- Delete confirm: `確定要刪除主代碼 <b>${pkid}</b>「${escapeHtml(name)}」？` (`@core/utils/html`).
+- API `datetime` arrives without a zone (stored UTC): append `'Z'` before formatting. Date-only values use
+  `toIsoDate` / `parseIsoDate` from `@core/utils/date.util` (never `toISOString()`).
+- List session keys: `{entity}-list-filters`, `{entity}-list-sort`, `{entity}-list-page` (`@core/utils/session-state`).
+
+## Tests
+
+- Backend: add `Fake{Entity}Repository` in `CMS.API.Tests/Infrastructure` and register it in `CmsApiFactory`
+  (no Moq, no DB). One `{Plural}ControllerTests.cs` per feature covering list/filter, get (found/404),
+  create (201/400/409), update (204/404/400), delete (204/404).
+- Frontend: component specs use `provideTestingDefaults()` and `clickPButton()` from `@core/testing/test-providers`;
+  service specs use `provideHttpClientTesting()`.

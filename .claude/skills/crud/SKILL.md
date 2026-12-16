@@ -90,8 +90,8 @@ spec generation. Reading it now."
 
 Read `spec/{SUB_SYSTEM}/{TABLE}.md` (just generated or pre-existing).
 Read `spec/code-gen.convention.md` for scaffolding conventions.
-Follow CLAUDE.md for all non-obvious rules (string PKs, DateOnly handlers,
-RowAudit logging, sticky toolbar pattern, session storage keys, etc.).
+Read `docs/feature-conventions.md` for the non-obvious rules (keys and routes, file layout,
+RowAudit status, date handling, session storage keys, test fakes, etc.).
 
 Build in this order:
 
@@ -104,7 +104,7 @@ Build in this order:
    - Dapper only. Multi-map for FK nav objects.
    - `nchar` columns: `RTRIM()` in all SELECTs.
    - n-n: delete-then-reinsert on update; separate query on same connection for read.
-   - Inject `RowAuditWriter`; log on INSERT / UPDATE / DELETE.
+   - No audit logging (no RowAudit infrastructure exists yet).
 4. **Controller** — `{API_PROJECT}/Controllers/{TABLE}sController.cs`
    (pluralize correctly — check existing controllers for the pattern)
 5. **Register** — add `I{TABLE}Repository` / `{TABLE}Repository` to `Program.cs`
@@ -112,25 +112,26 @@ Build in this order:
 
 ### Frontend ({NG_PROJECT})
 
-6. **Model** — `{NG_PROJECT}/src/app/core/models/{table-kebab}.model.ts`
-7. **Service** — `{NG_PROJECT}/src/app/core/services/{table-kebab}.service.ts`
-   (string PK: `encodeURIComponent` in `getById`/`delete`)
+6. **Model** — `{NG_PROJECT}/src/app/features/{table-plural}/{table-kebab}.model.ts`
+   (with the feature, not `core/models`)
+7. **Service** — `{NG_PROJECT}/src/app/features/{table-plural}/{table-kebab}.service.ts`
+   (always address records by numeric `pkid`, even for string natural keys)
 8. **List component** — `{NG_PROJECT}/src/app/features/{table-plural}/{table-kebab}-list/`
    - Session storage: `{table}-list-filters`, `{table}-list-sort`, `{table}-list-page`
    - Filter drawer with all query fields from spec
    - `confirmDelete` message includes the record's PK and display name
 9. **Detail component** — `{NG_PROJECT}/src/app/features/{table-plural}/{table-kebab}-detail/`
-   - `RowAuditBadgeComponent` in toolbar `#start`
    - Primary-Foreign link buttons if spec has them
 10. **Form component** — `{NG_PROJECT}/src/app/features/{table-plural}/{table-kebab}-form/`
-    - Reactive Forms; `forkJoin` for parallel lookups; sticky `p-toolbar`
-    - `RowAuditBadgeComponent` in toolbar `#start`
+    - Reactive Forms; `forkJoin` for parallel lookups
+    - Sticky Save/Cancel `.page-header` toolbar (copy `.form-toolbar` from `courses/course-form`)
+    - No `RowAuditBadgeComponent` (does not exist yet)
 11. **Lazy route** — add to `{NG_PROJECT}/src/app/app.routes.ts`
     (route order: `/new` before `/:id`)
-12. **Sidebar entry** — add to `{NG_PROJECT}/src/app/app.html` and `app.ts` under
-    MENU_GROUP (create new group if it doesn't exist)
+12. **Sidebar entry** — add to `navGroups` in `{NG_PROJECT}/src/app/app.ts` under
+    MENU_GROUP (create new group if it doesn't exist); `app.html` renders from it
 13. **Lookup endpoint** (if this table is used as an FK target elsewhere) —
-    add to `{API_PROJECT}/{API_PROJECT}/Controllers/LookupsController.cs` and
+    add to `{API_PROJECT}/Controllers/LookupsController.cs` and
     `{NG_PROJECT}/src/app/core/services/lookup.service.ts`
 
 ### Tests (both sides — always generated)
@@ -139,21 +140,26 @@ Build in this order:
     (`{API_PROJECT}.Tests/`; create it if missing and reference the API project):
     - Controller tests for `{TABLE}sController` covering each endpoint:
       list with a query filter, get-by-id (found + not-found), create, update, delete.
-    - Mock `I{TABLE}Repository` (e.g. Moq) and assert the controller returns the
-      correct result types and status codes (200/201/204/404).
+    - No Moq, no DB: add an in-memory `Fake{TABLE}Repository` in
+      `{API_PROJECT}.Tests/Infrastructure/` and register it in `CmsApiFactory`.
+    - One `{Plural}ControllerTests.cs` via WebApplicationFactory: list/filter,
+      get (200/404), create (201/400/409), update (204/404/400), delete (204/404).
     - Validate required-field rules from the spec produce the expected 400s.
 15. **Frontend tests** — add Angular unit tests (Karma + Jasmine, the `.spec.ts`
     files generated alongside each unit):
-    - `{table-kebab}.service.spec.ts` — use `HttpClientTestingModule` /
-      `HttpTestingController` to assert each method hits the right URL/verb and
-      `encodeURIComponent`s string PKs in `getById`/`delete`.
-    - `*-list`, `*-detail`, `*-form` component specs — mount each component with a
-      mocked service, assert it renders and that the form enforces required fields.
+    - `{table-kebab}.service.spec.ts` — `provideHttpClient()` + `provideHttpClientTesting()`
+      with `HttpTestingController` to assert each method hits the right URL/verb
+      (`getById`/`delete` use the numeric `pkid`).
+    - `*-list`, `*-detail`, `*-form` component specs — `provideTestingDefaults()` and
+      `clickPButton()` from `@core/testing/test-providers`, a spy-object service;
+      assert it renders and that the form enforces required fields.
 
 ### Finish
 
 After all files are written, report:
 - List of every file created or modified
 - Any non-obvious decisions made (e.g. inferred display name, chosen sort order)
-- Next step: `dotnet run` to verify the API compiles; `ng serve` to verify the UI
-- Run the tests: `dotnet test` (backend) and `ng test --watch=false` (frontend)
+- Run the tests yourself: `dotnet test src/CMS.sln --artifacts-path <scratch>` (never start
+  the API — the user runs it, and a running API locks `bin`) and
+  `npx ng test --watch=false --browsers=ChromeHeadless` in `{NG_PROJECT}`
+- Tell the user to restart their API to pick up the new endpoints

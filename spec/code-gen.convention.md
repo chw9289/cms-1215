@@ -15,7 +15,7 @@
 
   ### Controller
   - Route: `/api/{tablePlural}`; `PUT` takes pkid from body (no route param)
-  - String PKs: route `{id}` (no `:int` constraint); service uses `encodeURIComponent`
+  - Routes always use the surrogate `pkid` (`{id:int}`), even when the SQL PK is a string natural key; no `encodeURIComponent`
   - `DateOnly`/`TimeOnly` fields: register Dapper type handlers (already in Program.cs)
   
  ## Frontend
@@ -38,7 +38,7 @@
   - `p-multiselect` for n-n: `[maxSelectedLabels]="9999"`; wrap chips via `::ng-deep`
 
   ### Sidebar nav
-  - Add entry under the appropriate nav group in `app.html` / `app.ts`
+  - Add entry under the appropriate group in `navGroups` in `app.ts` (`app.html` renders from it; don't edit it)
   
  
   ## Special Types
@@ -49,7 +49,7 @@
   | `time(7)` | C# `TimeOnly` via `TimeOnlyTypeHandler`; display with `\| slice:0:5`; `p-datepicker [timeOnly]` in form |
   | `date` | C# `DateOnly` via `DateOnlyTypeHandler`; `p-datepicker` in form |
   | `smallint` PK | No special handling |
-  | `nvarchar` PK (string) | Controller route `{id}` (no `:int`); service calls `encodeURIComponent(id)` | 
+  | `nvarchar` PK (string) | Still route by `pkid` (`{id:int}`); natural key is set on create only (see `docs/feature-conventions.md`) |
   
   
    ## API Endpoints
@@ -58,8 +58,8 @@
   |--------|-------|-------------|
   | GET    | `/api/{plural}` | All records |
   | POST   | `/api/{plural}/query` | Filtered search |
-  | GET    | `/api/{plural}/{id}` | Single record |
+  | GET    | `/api/{plural}/{id:int}` | Single record (by pkid) |
   | POST   | `/api/{plural}` | Create |
   | PUT    | `/api/{plural}` | Update (pkid in body) |
-  | DELETE | `/api/{plural}/{id}` | Delete |
+  | DELETE | `/api/{plural}/{id:int}` | Delete (by pkid) |
   | GET    | `/api/lookups/{plural}` | Slim lookup list (if used as FK target) |
