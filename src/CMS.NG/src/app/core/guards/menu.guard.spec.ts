@@ -8,7 +8,8 @@ import { MessageService } from 'primeng/api';
 import { ADMIN_ROLE, AuthService, AuthUser } from '@core/services/auth.service';
 import { MY_MENU_URL, MenuService, UserMenuGroup } from '@core/services/menu.service';
 import { fakeAuthUser } from '@core/testing/auth-testing';
-import { MenuRouteData, landingGuard, menuGuard, roleLockedRoutes } from './menu.guard';
+import { MenuRouteData, roleLockedRoutes } from '@core/services/menu-routes';
+import { landingGuard, menuGuard } from './menu.guard';
 
 @Component({ template: 'page' })
 class Page {}
@@ -114,6 +115,18 @@ describe('menuGuard / landingGuard', () => {
       expect(toast).toHaveBeenCalledOnceWith(deniedToast());
     });
 
+    it('an Admin-only item granted to them is left out of their menu, so it is never their landing page', async () => {
+      const adminFirst = [userMenu[1], userMenu[0]];
+      expect(await go('/', adminFirst)).toBe('/courses');
+      expect(TestBed.inject(MenuService).groups().flatMap((g) => g.items.map((i) => i.route))).toEqual(['/courses']);
+    });
+
+    it('when their only item is Admin-only, both landing and the refused page end on My Profile (no loop)', async () => {
+      expect(await go('/', [userMenu[1]])).toBe('/profile');
+      expect(await go('/menu-groups')).toBe('/profile');
+      expect(toast).toHaveBeenCalledOnceWith(deniedToast());
+    });
+
     it('with an empty menu, lands on My Profile', async () => {
       expect(await go('/courses', [])).toBe('/profile');
       expect(toast).toHaveBeenCalledOnceWith(deniedToast());
@@ -193,12 +206,14 @@ describe('roleLockedRoutes', () => {
     expect([...locked]).toEqual([['/menu-groups', 'Admin'], ['/reports', 'Auditor']]);
   });
 
-  it('reads the real route table: both menu pages are Admin-only', async () => {
+  it('reads the real route table: the menu, role and user pages are Admin-only', async () => {
     const { routes } = await import('../../app.routes');
     const locked = roleLockedRoutes(routes);
 
     expect(locked.get('/menu-groups')).toBe('Admin');
     expect(locked.get('/menu-authorizations')).toBe('Admin');
+    expect(locked.get('/app-roles')).toBe('Admin');
+    expect(locked.get('/app-users')).toBe('Admin');
     expect(locked.has('/courses')).toBeFalse();
   });
 });

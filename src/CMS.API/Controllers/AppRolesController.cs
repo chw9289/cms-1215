@@ -1,11 +1,15 @@
 using CMS.API.Models;
 using CMS.API.Repositories;
+using CMS.API.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CMS.API.Controllers;
 
+/// <summary>Roles and their users. Admin only: assigning users to roles (Admin included) must not be self-service.</summary>
 [ApiController]
 [Route("api/app-roles")]
+[Authorize(Policy = AuthPolicies.Admin)]
 public class AppRolesController(IAppRoleRepository repo) : ControllerBase
 {
     [HttpGet]

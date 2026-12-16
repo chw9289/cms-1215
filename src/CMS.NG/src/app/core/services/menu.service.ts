@@ -1,8 +1,10 @@
 import { HttpClient } from '@angular/common/http';
+import { Router } from '@angular/router';
 import { Injectable, Signal, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { environment } from '@env/environment';
 import { AuthService } from './auth.service';
+import { roleLockedRoutes } from './menu-routes';
 
 /** GET /api/menu-groups/mine: the signed-in user's menu, already filtered by the API. */
 export const MY_MENU_URL = `${environment.apiUrl}/menu-groups/mine`;
@@ -37,13 +39,15 @@ export function menuLabel(entry: { labelZh: string; labelEn: string }): string {
 
 /**
  * The signed-in user's sidebar menu. Loads on sign-in and on app start with a restored session, and clears on
- * sign-out; the API decides what the user may see (role grants, Admin sees all).
+ * sign-out; the API decides what the user may see (role grants, Admin sees all). Items whose page needs a role
+ * the user lacks (route data `requiredRole`) are dropped too: granted or not, that page would refuse them.
  * Grant changes reach a user on their next page reload, or on `reload()`.
  */
 @Injectable({ providedIn: 'root' })
 export class MenuService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
 
   private readonly _groups = signal<UserMenuGroup[]>([]);
   private readonly _status = signal<MenuStatus>('idle');
@@ -91,7 +95,7 @@ export class MenuService {
     this._status.set('loading');
     this.request = this.http.get<UserMenuGroup[]>(MY_MENU_URL).subscribe({
       next: (groups) => {
-        this._groups.set(groups);
+        this._groups.set(this.openable(groups));
         this.settle('loaded');
       },
       error: () => {
@@ -99,6 +103,13 @@ export class MenuService {
         this.settle('failed');
       },
     });
+  }
+
+  private openable(groups: UserMenuGroup[]): UserMenuGroup[] {
+    const locked = roleLockedRoutes(this.router.config);
+    return groups
+      .map((g) => ({ ...g, items: g.items.filter((i) => !locked.has(i.route) || this.auth.hasRole(locked.get(i.route)!)) }))
+      .filter((g) => g.items.length > 0);
   }
 
   private clear(): void {

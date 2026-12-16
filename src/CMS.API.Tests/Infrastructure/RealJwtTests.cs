@@ -27,7 +27,7 @@ public class RealJwtTests : IDisposable
     {
         using var client = await _factory.CreateClientAsAsync("bob", "Editor", "User");
 
-        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/app-roles")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/menu-groups/mine")).StatusCode);
         var res = await client.SendAsync(HttpMethod.Post, AdminOnlyUrl, token: null, new { userId = "jenny" });
         Assert.Equal(HttpStatusCode.Forbidden, res.StatusCode);
     }

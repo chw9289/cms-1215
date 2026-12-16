@@ -5,6 +5,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { AuthService, AuthUser } from './auth.service';
 import { MY_MENU_URL, MenuService, UserMenuGroup, menuLabel } from './menu.service';
 import { fakeAuthUser } from '@core/testing/auth-testing';
+import { provideRouter } from '@angular/router';
 
 describe('MenuService', () => {
   const menu: UserMenuGroup[] = [
@@ -167,6 +168,30 @@ it('whenSettled() starts the load if the sign-in effect has not run yet, without
     const service = create(fakeAuthUser());
     expect(service.landingUrl()).toBe('/profile');
     http.expectOne(MY_MENU_URL).flush(menu);
+    expect(service.landingUrl()).toBe('/courses');
+  });
+
+  it('drops items whose page needs a role the user lacks (route data requiredRole), and groups left empty', () => {
+    user = signal<AuthUser | null>(fakeAuthUser({ roles: ['Editor'] }));
+    const hasRole = (role: string) => user()!.roles.includes(role);
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: 'menu-groups', data: { requiredRole: 'Admin' }, children: [] }, { path: 'courses', children: [] }]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: AuthService, useValue: { user, hasRole } },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    const service = TestBed.inject(MenuService);
+    TestBed.tick();
+
+    http.expectOne(MY_MENU_URL).flush([
+      { pkid: 2, labelZh: '系統管理', labelEn: 'Admin', icon: null, items: [{ pkid: 8, labelZh: '選單管理', labelEn: 'Menu', route: '/menu-groups', icon: null }] },
+      ...menu,
+    ]);
+
+    expect(service.groups()).toEqual(menu);
     expect(service.landingUrl()).toBe('/courses');
   });
 

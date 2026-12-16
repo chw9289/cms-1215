@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { authGuard, guestGuard } from '@core/guards/auth.guard';
-import { MenuRouteData, landingGuard, menuGuard } from '@core/guards/menu.guard';
+import { landingGuard, menuGuard } from '@core/guards/menu.guard';
+import { MenuRouteData } from '@core/services/menu-routes';
 import { ADMIN_ROLE } from '@core/services/auth.service';
 
 /** Pages that belong to no menu item: open to every signed-in user (menuGuard). */
@@ -17,7 +18,9 @@ const protectedRoutes: Routes = [
   // Home = the first item of the user's menu (My Profile when the menu is empty).
   { path: '', pathMatch: 'full', data: menuFree, canActivate: [landingGuard], children: [] },
   {
+    // Assigning roles is Admin only (the API refuses others too).
     path: 'app-roles',
+    data: adminOnly,
     children: [
       {
         path: '',
@@ -43,6 +46,7 @@ const protectedRoutes: Routes = [
   },
   {
     path: 'app-users',
+    data: adminOnly,
     children: [
       {
         path: '',

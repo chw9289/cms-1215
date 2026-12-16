@@ -1,12 +1,15 @@
 using CMS.API.Models;
 using CMS.API.Repositories;
 using CMS.API.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CMS.API.Controllers;
 
+/// <summary>Users and their roles. Admin only: assigning roles (Admin included) must not be self-service.</summary>
 [ApiController]
 [Route("api/app-users")]
+[Authorize(Policy = AuthPolicies.Admin)]
 public class AppUsersController(IAppUserRepository repo, DefaultPasswordHasher passwords) : ControllerBase
 {
     [HttpGet]

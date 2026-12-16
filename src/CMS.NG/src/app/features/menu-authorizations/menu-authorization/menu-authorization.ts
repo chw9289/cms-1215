@@ -7,7 +7,7 @@ import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
 import { TagModule } from 'primeng/tag';
 import { forkJoin } from 'rxjs';
-import { roleLockedRoutes } from '@core/guards/menu.guard';
+import { roleLockedRoutes } from '@core/services/menu-routes';
 import { ADMIN_ROLE } from '@core/services/auth.service';
 import { AppRoleLookup, LookupService, appRoleLabel } from '@core/services/lookup.service';
 import { menuLabel } from '@core/services/menu.service';

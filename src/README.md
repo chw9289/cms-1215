@@ -34,6 +34,8 @@ cd src/CMS.NG; npm test          # frontend: Karma + Jasmine (ng test)
 
 ### AppRole — 系統管理 Admin › 角色 AppRole
 
+- Admin only (API and page): `/api/app-roles` and `/api/app-users` assign roles. `/api/lookups/*` stay open to every signed-in user.
+
 - API: `GET /api/app-roles`, `POST /api/app-roles/query`, `GET /api/app-roles/{pkid}`, `POST /api/app-roles`, `PUT /api/app-roles` (pkid in body), `DELETE /api/app-roles/{pkid}`; `GET /api/lookups/app-users`.
 - `RoleId` is the table's natural PK and the FK target of `AppUserRole`, so it can be set on create only. Duplicate `RoleId` returns 409.
 - Assigned users (`AppUserRole`, n-n) are edited with a multiselect and saved delete-then-reinsert in the same transaction as the role.
