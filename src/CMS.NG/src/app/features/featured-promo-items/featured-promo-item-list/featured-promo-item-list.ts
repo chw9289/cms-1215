@@ -1,9 +1,9 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { TabsModule } from 'primeng/tabs';
 import { TooltipModule } from 'primeng/tooltip';
-import { Observable } from 'rxjs';
+import { Observable, Subscription } from 'rxjs';
 import { LookupService, TrainingCenterLookup } from '@core/services/lookup.service';
 import { addDays, parseIsoDate, startOfWeek, toIsoDate, today } from '@core/utils/date.util';
 import { escapeHtml } from '@core/utils/html';
@@ -61,6 +61,15 @@ export class FeaturedPromoItemList implements OnInit {
   protected readonly editing = signal<EditTarget | null>(null);
   protected readonly clipboard = signal<FeaturedPromoContent | null>(sessionState.get(CLIPBOARD_KEY));
 
+  /** The query in flight; a newer load cancels it so a late answer can never replace the current tab or week. */
+  private pending?: Subscription;
+  /** Tab + week the shown items belong to ("pkid#weekOf"). */
+  private shownFor = '';
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.pending?.unsubscribe());
+  }
+
   protected readonly weekLabel = computed(
     () => `${shortDate(this.weekStart())} – ${shortDate(addDays(this.weekStart(), 6))}`,
   );
@@ -117,13 +126,21 @@ export class FeaturedPromoItemList implements OnInit {
     const filters: ListFilters = { trainingCenterPkid: this.centerPkid(), weekOf: toIsoDate(this.weekStart()) };
     sessionState.set(FILTERS_KEY, filters);
     this.editing.set(null);
+    this.pending?.unsubscribe();
+
+    // Another tab or week: drop the old items now, so none can be edited or deleted under the wrong heading.
+    // A reload of the same tab and week (after a save) keeps the grid until the answer arrives.
+    const key = `${filters.trainingCenterPkid}#${filters.weekOf}`;
+    if (key !== this.shownFor) this.items.set([]);
+    this.shownFor = key;
+
     if (filters.trainingCenterPkid === null) {
-      this.items.set([]);
+      this.loading.set(false);
       return;
     }
 
     this.loading.set(true);
-    this.service.query(filters).subscribe({
+    this.pending = this.service.query(filters).subscribe({
       next: (items) => {
         this.items.set(items);
         this.loading.set(false);

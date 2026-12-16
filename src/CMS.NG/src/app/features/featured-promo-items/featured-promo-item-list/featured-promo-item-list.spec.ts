@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { By } from '@angular/platform-browser';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { Confirmation, ConfirmationService, MessageService } from 'primeng/api';
 import { LookupService, TrainingCenterLookup } from '@core/services/lookup.service';
 import { clickPButton, provideTestingDefaults } from '@core/testing/test-providers';
@@ -189,6 +189,72 @@ describe('FeaturedPromoItemList', () => {
       clickPButton(el, 'this-week-btn');
 
       expect(service.query).toHaveBeenCalledOnceWith({ trainingCenterPkid: 1, weekOf: toIsoDate(startOfWeek(today())) });
+    });
+
+    describe('when responses arrive out of order', () => {
+      const taipei = [item(1, '2026-03-16', 1, 'TAIPEI')];
+      const taipeiNextWeek = [item(1, '2026-03-23', 1, 'TAIPEI')];
+      const hsinchu = [{ ...item(7, '2026-03-23', 1, 'HSINCHU'), trainingCenterPkid: 2 }];
+      let replies: Subject<FeaturedPromoItem[]>[];
+
+      beforeEach(async () => {
+        await create();
+        replies = [];
+        service.query.and.callFake(() => {
+          const reply = new Subject<FeaturedPromoItem[]>();
+          replies.push(reply);
+          return reply;
+        });
+      });
+
+      const settle = (reply: Subject<FeaturedPromoItem[]>, value: FeaturedPromoItem[]) => {
+        reply.next(value);
+        reply.complete();
+      };
+
+      it("a late answer for the previous tab never replaces the current tab's items", async () => {
+        clickPButton(el, 'next-week-btn'); // query #1: tab 1, next week (slow)
+        el.querySelector<HTMLElement>('[data-testid="center-tab-2"]')!.click(); // query #2: tab 2 (fast)
+        await render();
+
+        settle(replies[1], hsinchu);
+        settle(replies[0], taipeiNextWeek);
+        await render();
+
+        expect(cell(row('2026-03-23', 1), 'promo-code')).toBe('HSINCHU');
+        expect(el.textContent).not.toContain('TAIPEI');
+      });
+
+      it('a late answer for the previous week is ignored too', async () => {
+        clickPButton(el, 'next-week-btn'); // #1: 3/23
+        clickPButton(el, 'prev-week-btn'); // #2: 3/16
+        settle(replies[1], [item(9, '2026-03-16', 1, 'THIS_WEEK')]);
+        settle(replies[0], [item(8, '2026-03-23', 1, 'NEXT_WEEK')]);
+        await render();
+
+        expect(cell(row('2026-03-16', 1), 'promo-code')).toBe('THIS_WEEK');
+        expect(el.textContent).not.toContain('NEXT_WEEK');
+      });
+
+      it("clears the previous tab's items while the new tab loads, so nothing stale can be edited or deleted", async () => {
+        el.querySelector<HTMLElement>('[data-testid="center-tab-2"]')!.click();
+        await render();
+
+        expect(el.textContent).not.toContain('20251204_SkillTrainAI');
+        expect(button(row('2026-03-16', 1), 'delete-btn')).toBeNull();
+      });
+
+      it('a reload of the same tab and week (after save) keeps the grid until the answer arrives', async () => {
+        clickPButton(row('2026-03-16', 1), 'edit-btn');
+        await render();
+        form()!.saved.emit();
+        await render();
+
+        expect(cell(row('2026-03-16', 1), 'promo-code')).toBe('20251204_SkillTrainAI');
+        settle(replies[0], taipei);
+        await render();
+        expect(cell(row('2026-03-16', 1), 'promo-code')).toBe('TAIPEI');
+      });
     });
 
     it('does not query when there are no training centers', async () => {
