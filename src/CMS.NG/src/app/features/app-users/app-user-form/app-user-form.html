@@ -2,6 +2,11 @@
   <header class="page-header">
     <div class="title"><h1>{{ isEdit() ? '編輯使用者' : '新增使用者' }}</h1></div>
     <div class="actions">
+      @if (canResetPassword()) {
+        <p-button label="重設為預設密碼" icon="pi pi-key" severity="warn" [outlined]="true"
+                  data-testid="reset-password-btn" [loading]="resetting()" [disabled]="saving()"
+                  (onClick)="resetPassword()" />
+      }
       <p-button label="取消" icon="pi pi-times" severity="secondary" data-testid="cancel-btn" (onClick)="cancel()" />
       <p-button label="儲存" icon="pi pi-check" severity="success" type="submit" data-testid="save-btn"
                 [loading]="saving()" [disabled]="loading()" />

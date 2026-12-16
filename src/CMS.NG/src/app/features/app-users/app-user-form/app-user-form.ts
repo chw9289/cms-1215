@@ -2,12 +2,14 @@ import { Component, OnInit, computed, inject, input, signal } from '@angular/cor
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
-import { MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { InputTextModule } from 'primeng/inputtext';
 import { MultiSelectModule } from 'primeng/multiselect';
+import { ADMIN_ROLE, AuthService } from '@core/services/auth.service';
 import { AppRoleLookup, LookupService, appRoleLabel } from '@core/services/lookup.service';
+import { escapeHtml } from '@core/utils/html';
 import { AppUserRequest } from '../app-user.model';
 import { AppUserService } from '../app-user.service';
 
@@ -23,6 +25,8 @@ export class AppUserForm implements OnInit {
   private readonly lookups = inject(LookupService);
   private readonly router = inject(Router);
   private readonly messages = inject(MessageService);
+  private readonly confirm = inject(ConfirmationService);
+  private readonly auth = inject(AuthService);
 
   /** Route param `:id` (pkid) — absent on /app-users/new. */
   readonly id = input<string>();
@@ -34,7 +38,15 @@ export class AppUserForm implements OnInit {
   );
   protected readonly loading = signal(true);
   protected readonly saving = signal(false);
+  protected readonly resetting = signal(false);
   private pkid = 0;
+  /** UserId of the user loaded for editing (the form control is disabled, so keep the loaded value). */
+  private readonly loadedUserId = signal<string | null>(null);
+
+  /** 重設為預設密碼: edit mode, user loaded, and the signed-in user is an Admin (the API enforces this too). */
+  protected readonly canResetPassword = computed(
+    () => this.isEdit() && !!this.loadedUserId() && this.auth.hasRole(ADMIN_ROLE),
+  );
 
   /** No password field by design: the server sets the default password on create. */
   readonly form = this.fb.nonNullable.group({
@@ -56,6 +68,7 @@ export class AppUserForm implements OnInit {
         this.roles.set(roles);
         if (user) {
           this.pkid = user.pkid;
+          this.loadedUserId.set(user.userId);
           this.form.patchValue({
             userId: user.userId,
             userName: user.userName,
@@ -101,6 +114,35 @@ export class AppUserForm implements OnInit {
     } else {
       this.service.create(request).subscribe({ next: (created) => done(created.pkid), error: failed });
     }
+  }
+
+  /**
+   * Resets the edited user's password to the system default after confirmation. Sends only the UserId;
+   * unsaved form edits are left as they are (the reset does not save the form).
+   */
+  protected resetPassword(): void {
+    const userId = this.loadedUserId();
+    if (!userId || !this.canResetPassword()) return;
+    this.confirm.confirm({
+      header: '重設為預設密碼',
+      message: `確定要將「${escapeHtml(userId)}」的密碼重設為系統預設密碼？`,
+      icon: 'pi pi-key',
+      acceptLabel: '重設',
+      rejectLabel: '取消',
+      acceptButtonProps: { severity: 'warn' },
+      rejectButtonProps: { severity: 'secondary', outlined: true },
+      accept: () => {
+        this.resetting.set(true);
+        this.service.resetPassword(userId).subscribe({
+          next: () => {
+            this.resetting.set(false);
+            this.messages.add({ severity: 'success', summary: '已重設為預設密碼', detail: userId });
+          },
+          // 403 / 404 / 500 toasts come from httpErrorInterceptor
+          error: () => this.resetting.set(false),
+        });
+      },
+    });
   }
 
   protected cancel(): void {

@@ -41,7 +41,7 @@ Where this file and that one differ, this file reflects the actual code.
 - API tests: `CmsApiFactory` signs requests in via `TestAuthHandler`; use `new CmsApiFactory { UseRealJwt = true }` to exercise real tokens.
 - Angular: new routes go inside `protectedRoutes` in `app.routes.ts` (guarded by `authGuard`); `authInterceptor` adds the bearer token to `environment.apiUrl` calls, so services need nothing extra.
 - Angular session: the login profile lives in sessionStorage (per tab); logout and any 401 clear all of sessionStorage.
-- Sidebar: a `NavGroup` with `requiredRole` shows only to users holding that role claim (系統管理 Admin → `Admin`). This hides menus only; the API does not check roles yet.
+- Sidebar: a `NavGroup` with `requiredRole` shows only to users holding that role claim (系統管理 Admin → `Admin`). This hides menus only. Admin-only API actions use `[Authorize(Policy = AuthPolicies.Admin)]` (role claim `Admin`, any case; non-Admin → 403), e.g. `POST /api/auth/reset-password`; in Angular gate the matching button with `auth.hasRole(ADMIN_ROLE)` (`@core/services/auth.service`). Other endpoints do not check roles yet.
 
 ## Tests
 

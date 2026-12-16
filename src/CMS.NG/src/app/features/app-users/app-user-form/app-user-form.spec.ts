@@ -2,6 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
+import { Confirmation, ConfirmationService, MessageService } from 'primeng/api';
+import { AuthService } from '@core/services/auth.service';
 import { LookupService } from '@core/services/lookup.service';
 import { clickPButton, provideTestingDefaults } from '@core/testing/test-providers';
 import { AppUser } from '../app-user.model';
@@ -24,6 +26,19 @@ describe('AppUserForm', () => {
   let service: jasmine.SpyObj<AppUserService>;
   let lookups: jasmine.SpyObj<LookupService>;
   let router: Router;
+  /** Role claims of the signed-in user; AuthService.hasRole is stubbed over this (case-insensitive, like the real one). */
+  let signedInRoles: string[];
+
+  const resetButton = () => el.querySelector('[data-testid="reset-password-btn"]');
+
+  function answerConfirm(accept: boolean): jasmine.Spy {
+    const confirm = TestBed.inject(ConfirmationService);
+    return spyOn(confirm, 'confirm').and.callFake((c: Confirmation) => {
+      if (accept) c.accept?.();
+      else c.reject?.();
+      return confirm;
+    });
+  }
 
   async function create(id?: string): Promise<void> {
     fixture = TestBed.createComponent(AppUserForm);
@@ -42,11 +57,16 @@ describe('AppUserForm', () => {
   }
 
   beforeEach(async () => {
-    service = jasmine.createSpyObj<AppUserService>('AppUserService', ['getById', 'create', 'update']);
+    service = jasmine.createSpyObj<AppUserService>('AppUserService', ['getById', 'create', 'update', 'resetPassword']);
     service.getById.and.returnValue(of(existing));
     service.create.and.callFake((r) =>
       of({ ...r, pkid: 9, passwordUpdatedTime: '2026-12-15T00:00:00', roleCount: r.roleIds.length }));
     service.update.and.returnValue(of(undefined));
+    service.resetPassword.and.returnValue(of(undefined));
+    signedInRoles = ['Admin'];
+    const auth = {
+      hasRole: (role: string) => signedInRoles.some((r) => r.toLowerCase() === role.toLowerCase()),
+    };
     lookups = jasmine.createSpyObj<LookupService>('LookupService', ['appRoles']);
     lookups.appRoles.and.returnValue(of(roles));
 
@@ -56,6 +76,7 @@ describe('AppUserForm', () => {
         ...provideTestingDefaults(),
         { provide: AppUserService, useValue: service },
         { provide: LookupService, useValue: lookups },
+        { provide: AuthService, useValue: auth },
       ],
     }).compileComponents();
 
@@ -119,6 +140,93 @@ describe('AppUserForm', () => {
     it('cancel returns to the list', () => {
       clickPButton(el, 'cancel-btn');
       expect(router.navigate).toHaveBeenCalledWith(['/app-users']);
+    });
+
+    it('has no reset-password button, even for an Admin (no user exists yet)', () => {
+      expect(resetButton()).toBeNull();
+    });
+  });
+
+  describe('reset password to default (edit mode)', () => {
+    it('shows the button to an Admin', async () => {
+      await create('3');
+      expect(resetButton()).not.toBeNull();
+      expect(resetButton()?.textContent).toContain('重設為預設密碼');
+    });
+
+    it('shows the button for an Admin role in any letter case', async () => {
+      signedInRoles = ['editor', 'admin'];
+      await create('3');
+      expect(resetButton()).not.toBeNull();
+    });
+
+    it('hides the button from a non-Admin', async () => {
+      signedInRoles = ['Editor', 'User'];
+      await create('3');
+      expect(el.querySelector('h1')?.textContent).toContain('編輯使用者');
+      expect(resetButton()).toBeNull();
+    });
+
+    it('hides the button from a user with no roles', async () => {
+      signedInRoles = [];
+      await create('3');
+      expect(resetButton()).toBeNull();
+    });
+
+    it('hides the button when the user failed to load', async () => {
+      service.getById.and.returnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+      await create('999');
+      expect(resetButton()).toBeNull();
+    });
+
+    it('after confirmation sends only the UserId, shows a toast and does not save or leave the page', async () => {
+      await create('3');
+      const confirmSpy = answerConfirm(true);
+      const toast = spyOn(TestBed.inject(MessageService), 'add');
+
+      clickPButton(el, 'reset-password-btn');
+      fixture.detectChanges();
+
+      expect((confirmSpy.calls.mostRecent().args[0] as Confirmation).message).toContain('jenny');
+      expect(service.resetPassword).toHaveBeenCalledOnceWith('jenny');
+      expect(toast).toHaveBeenCalledWith(jasmine.objectContaining({ severity: 'success', detail: 'jenny' }));
+      expect(service.update).not.toHaveBeenCalled();
+      expect(router.navigate).not.toHaveBeenCalled();
+      expect(component['resetting']()).toBeFalse();
+    });
+
+    it('uses the loaded UserId (escaped in the dialog), not anything typed into the form', async () => {
+      service.getById.and.returnValue(of({ ...existing, userId: '<b>x</b>' }));
+      await create('3');
+      component.form.controls.userId.setValue('someone-else');
+      const confirmSpy = answerConfirm(true);
+
+      clickPButton(el, 'reset-password-btn');
+
+      expect((confirmSpy.calls.mostRecent().args[0] as Confirmation).message).toContain('&lt;b&gt;x&lt;/b&gt;');
+      expect(service.resetPassword).toHaveBeenCalledOnceWith('<b>x</b>');
+    });
+
+    it('does nothing when the confirmation is rejected', async () => {
+      await create('3');
+      answerConfirm(false);
+
+      clickPButton(el, 'reset-password-btn');
+
+      expect(service.resetPassword).not.toHaveBeenCalled();
+    });
+
+    it('stops the spinner and shows no success toast when the API refuses (e.g. 403)', async () => {
+      service.resetPassword.and.returnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
+      await create('3');
+      answerConfirm(true);
+      const toast = spyOn(TestBed.inject(MessageService), 'add');
+
+      clickPButton(el, 'reset-password-btn');
+
+      expect(service.resetPassword).toHaveBeenCalled();
+      expect(toast).not.toHaveBeenCalled();
+      expect(component['resetting']()).toBeFalse();
     });
   });
 

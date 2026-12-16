@@ -133,7 +133,7 @@ Inbound navigation from the AppRole feature (modify AppRole detail):
 | `POST` | `/api/app-users` | Create; 409 on duplicate `UserId`; 400 on validation; **500 if default password is not configured** |
 | `PUT` | `/api/app-users` | Update (pkid from body); `UserId` and `PasswordHash` untouched; 404 if missing |
 | `DELETE` | `/api/app-users/{id}` | Delete user + its `AppUserRole` rows; 404 if missing |
-| `POST` | `/api/app-users/{id}/reset-password` | **Special.** No body. Resets `PasswordHash` to the SHA-256 of the current default password and sets `PasswordUpdatedTime`. 204; 404 if missing; 500 if default password not configured |
+| `POST` | `/api/auth/reset-password` | **Special, Admin only** (`AuthPolicies.Admin`; 401 no token, 403 not Admin). Body `{ userId }` only. Resets `PasswordHash` to the SHA-256 of SysConfig `appConfig.defaultPassword` (read per request) and sets `PasswordUpdatedTime`. 204 with no body (no password / hash returned); 400 missing userId; 404 unknown user; 500 if default password not configured |
 
 No auth exceptions (no auth infrastructure in the API yet).
 
@@ -191,7 +191,7 @@ Supporting pieces:
 - `Services/DefaultPasswordHasher` — `ComputeHash(string)` (SHA-256 lowercase hex) and
   `TryReadDefaultPassword(string? configJson, out string password)`.
 - Controller composes them; repository receives the ready hash (`CreateAsync(request, passwordHash)`,
-  `ResetPasswordAsync(pkid, passwordHash)`).
+  `SetPasswordAsync(userId, passwordHash)`, shared with change-password).
 
 ### SQL — SELECT
 
@@ -266,7 +266,7 @@ export interface AppUserQuery { keyword?: string | null; isActive?: boolean | nu
   passwordUpdatedFrom?: string | null; passwordUpdatedTo?: string | null; }
 ```
 
-Service adds `resetPassword(pkid): Observable<void>` → `POST /app-users/{pkid}/reset-password`.
+Service adds `resetPassword(userId): Observable<void>` → `POST /auth/reset-password` with `{ userId }`.
 
 ### List
 
@@ -278,7 +278,7 @@ Service adds `resetPassword(pkid): Observable<void>` → `POST /app-users/{pkid}
 
 - `detail-grid`: 主代碼, 使用者帳號, 使用者名稱, 啟用 (是/否), 密碼更新時間 (— when null).
 - 角色 card: chips `RoleName (RoleId)`.
-- Toolbar: 返回 / 重設密碼 (confirm dialog → `resetPassword` → reload) / 刪除 / 編輯.
+- Toolbar: 返回 / 刪除 / 編輯.
 
 ### Form
 
@@ -291,6 +291,7 @@ Service adds `resetPassword(pkid): Observable<void>` → `POST /app-users/{pkid}
 
 Add mode shows hint: 新使用者將以系統預設密碼建立. `forkJoin` loads `appRoles` lookup (+ `getById` in edit).
 Save → navigate to `/app-users/{pkid}`; API 409 keeps the user on the page.
+Edit mode, Admins only (`auth.hasRole(ADMIN_ROLE)`): toolbar 重設為預設密碼 → confirm dialog → `resetPassword(loaded userId)` → success toast; does not save the form or navigate.
 
 ### Delete Confirmation Message
 
@@ -333,7 +334,7 @@ N/A
 - Create 201 + Location; stored hash == SHA-256(default password) from fake SysConfig; `PasswordUpdatedTime` set;
   client-sent `passwordHash` ignored; duplicate UserId 409; blank / >200 fields 400; missing or malformed `appConfig` → 500 and nothing created
 - Update 204 + persisted, UserId unchanged, **PasswordHash unchanged**; 404; 400
-- Reset-password 204 → hash reset to default, time updated; 404
+- Reset-password (`Auth/ResetPasswordTests`, real JWT): Admin 204, hash = SHA-256(SysConfig default), time updated, empty body; role matched ignoring case; non-Admin 403 and nothing changes; no token 401; 400; 404; 500; old `/api/app-users/{id}/reset-password` route gone
 - Delete 204 then 404; missing 404
 - `GET /api/lookups/app-roles` ordered by RoleId
 - `DefaultPasswordHasher` unit tests (known SHA-256 vector, JSON parsing edge cases)
@@ -342,8 +343,8 @@ N/A
 
 - `app-user.service.spec.ts` — URL/verb/body of each method incl. `resetPassword`
 - `app-user-list.spec.ts` — init query, render, session restore, `roleId` query-param override, drawer search, clear, delete confirm
-- `app-user-detail.spec.ts` — fields, role chips, not-found, nav, delete, reset password
-- `app-user-form.spec.ts` — required errors, maxlength, create/update payloads (no password fields), UserId locked in edit
+- `app-user-detail.spec.ts` — fields, role chips, not-found, nav, delete, no reset button
+- `app-user-form.spec.ts` — required errors, maxlength, create/update payloads (no password fields), UserId locked in edit; reset button only for Admins in edit mode, confirm → `resetPassword(userId)`
 - `lookup.service.spec.ts` — new `appRoles()`
 - `app-role-detail.spec.ts` — new 查看使用者 navigation
 

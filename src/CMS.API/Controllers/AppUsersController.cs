@@ -9,8 +9,6 @@ namespace CMS.API.Controllers;
 [Route("api/app-users")]
 public class AppUsersController(IAppUserRepository repo, DefaultPasswordHasher passwords) : ControllerBase
 {
-    private const string DefaultPasswordMissing = "預設密碼未設定（SysConfig appConfig.defaultPassword）";
-
     [HttpGet]
     public async Task<ActionResult<IEnumerable<AppUser>>> GetAll()
         => Ok(await repo.GetAllAsync());
@@ -37,30 +35,20 @@ public class AppUsersController(IAppUserRepository repo, DefaultPasswordHasher p
 
         var passwordHash = await passwords.GetDefaultPasswordHashAsync();
         if (passwordHash is null)
-            return Problem(DefaultPasswordMissing, statusCode: StatusCodes.Status500InternalServerError);
+            return Problem(DefaultPasswordHasher.NotConfiguredMessage, statusCode: StatusCodes.Status500InternalServerError);
 
         var pkid = await repo.CreateAsync(request, passwordHash);
         var created = await repo.GetByIdAsync(pkid);
         return CreatedAtAction(nameof(GetById), new { id = pkid }, created);
     }
 
-    /// <summary>Updates UserName / IsActive / roles. UserId and PasswordHash are never changed here.</summary>
+    /// <summary>Updates UserName / IsActive / roles. UserId and PasswordHash are never changed here
+    /// (an Admin resets the password via POST /api/auth/reset-password).</summary>
     [HttpPut]
     public async Task<IActionResult> Update([FromBody] AppUserRequest request)
     {
         request.UserName = request.UserName.Trim();
         return await repo.UpdateAsync(request) ? NoContent() : NotFound();
-    }
-
-    /// <summary>Resets the password to the SysConfig default password.</summary>
-    [HttpPost("{id:int}/reset-password")]
-    public async Task<IActionResult> ResetPassword(int id)
-    {
-        var passwordHash = await passwords.GetDefaultPasswordHashAsync();
-        if (passwordHash is null)
-            return Problem(DefaultPasswordMissing, statusCode: StatusCodes.Status500InternalServerError);
-
-        return await repo.ResetPasswordAsync(id, passwordHash) ? NoContent() : NotFound();
     }
 
     [HttpDelete("{id:int}")]

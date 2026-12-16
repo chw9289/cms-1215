@@ -10,11 +10,13 @@ namespace CMS.API.Controllers;
 
 /// <summary>
 /// Login (anonymous: the only endpoint outside the global "authenticated user" fallback policy)
-/// and the signed-in user's own profile (requires a JWT, like every other endpoint).
+/// and the signed-in user's own profile (requires a JWT, like every other endpoint), plus the Admin-only
+/// reset of another user's password to the default.
 /// </summary>
 [ApiController]
 [Route("api/auth")]
-public class AuthController(IAppUserRepository users, AccessTokenService tokens) : ControllerBase
+public class AuthController(IAppUserRepository users, AccessTokenService tokens, DefaultPasswordHasher passwords)
+    : ControllerBase
 {
     public const string InvalidCredentialsMessage = "Invalid credentials";
     private const string SigningKeyMissing =
@@ -112,11 +114,41 @@ public class AuthController(IAppUserRepository users, AccessTokenService tokens)
         if (!string.Equals(request.NewPassword, request.ConfirmPassword, StringComparison.Ordinal))
             return PasswordError(nameof(ChangePasswordRequest.ConfirmPassword), PasswordMismatchMessage);
 
-        if (!await users.ChangePasswordAsync(credential.UserId, DefaultPasswordHasher.ComputeHash(request.NewPassword!)))
+        if (!await users.SetPasswordAsync(credential.UserId, DefaultPasswordHasher.ComputeHash(request.NewPassword!)))
             return NotFound();
         return NoContent();
     }
 
+    /// <summary>
+    /// Admin only (<see cref="AuthPolicies.Admin"/>: 401 without a token, 403 without the Admin role, enforced
+    /// before the body is read). Resets the AppUser with the body's UserId (trimmed, required; matched like the
+    /// DB collation) to the default password: reads SysConfig appConfig.defaultPassword at request time, sets
+    /// PasswordHash = SHA-256(defaultPassword) and PasswordUpdatedTime = now (UTC). Returns 204 with no body —
+    /// no password or hash ever leaves the server. 400 missing UserId, 404 unknown user, 500 default password
+    /// not configured (nothing changes on any failure). The target's existing tokens stay valid.
+    /// </summary>
+    [HttpPost("reset-password")]
+    [Authorize(Policy = AuthPolicies.Admin)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+    public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequest request)
+    {
+        var userId = request.UserId?.Trim();
+        if (string.IsNullOrEmpty(userId))
+            return PasswordError(nameof(ResetPasswordRequest.UserId), UserIdRequiredMessage);
+
+        var passwordHash = await passwords.GetDefaultPasswordHashAsync();
+        if (passwordHash is null)
+            return Problem(DefaultPasswordHasher.NotConfiguredMessage, statusCode: StatusCodes.Status500InternalServerError);
+
+        return await users.SetPasswordAsync(userId, passwordHash) ? NoContent() : NotFound();
+    }
+
+    public const string UserIdRequiredMessage = "請指定使用者帳號 (UserId is required.)";
     public const string CurrentPasswordIncorrectMessage = "目前密碼不正確 (Current password is incorrect.)";
     public const string PasswordMismatchMessage = "新密碼與確認新密碼不一致 (New password and confirmation do not match.)";
 

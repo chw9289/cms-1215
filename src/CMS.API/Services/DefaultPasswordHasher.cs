@@ -14,6 +14,7 @@ public class DefaultPasswordHasher(ISysConfigRepository sysConfig)
 {
     public const string ConfigKey = "appConfig";
     public const string PasswordProperty = "defaultPassword";
+    public const string NotConfiguredMessage = "預設密碼未設定（SysConfig appConfig.defaultPassword）";
 
     /// <summary>SHA-256 hash of the configured default password, or null when it is not configured.</summary>
     public async Task<string?> GetDefaultPasswordHashAsync()

@@ -109,7 +109,7 @@ public class AppUserRepository(IDbConnectionFactory db) : IAppUserRepository
             "SELECT UserId FROM AppUser WHERE pkid = @Pkid", new { request.Pkid }, tx);
         if (userId is null) return false;
 
-        // PasswordHash / PasswordUpdatedTime are only changed by ResetPasswordAsync.
+        // PasswordHash / PasswordUpdatedTime are only changed by SetPasswordAsync.
         await conn.ExecuteAsync(
             "UPDATE AppUser SET UserName = @UserName, IsActive = @IsActive WHERE pkid = @Pkid",
             new { request.UserName, request.IsActive, request.Pkid }, tx);
@@ -117,14 +117,6 @@ public class AppUserRepository(IDbConnectionFactory db) : IAppUserRepository
         await SyncRolesAsync(conn, tx, userId, request.RoleIds);
         tx.Commit();
         return true;
-    }
-
-    public async Task<bool> ResetPasswordAsync(int pkid, string passwordHash)
-    {
-        using var conn = db.CreateConnection();
-        return await conn.ExecuteAsync(
-            "UPDATE AppUser SET PasswordHash = @passwordHash, PasswordUpdatedTime = GETUTCDATE() WHERE pkid = @pkid",
-            new { pkid, passwordHash }) > 0;
     }
 
     public async Task<bool> UpdateUserNameAsync(string userId, string userName)
@@ -135,7 +127,7 @@ public class AppUserRepository(IDbConnectionFactory db) : IAppUserRepository
             new { userId, userName }) > 0;
     }
 
-    public async Task<bool> ChangePasswordAsync(string userId, string passwordHash)
+    public async Task<bool> SetPasswordAsync(string userId, string passwordHash)
     {
         using var conn = db.CreateConnection();
         return await conn.ExecuteAsync(

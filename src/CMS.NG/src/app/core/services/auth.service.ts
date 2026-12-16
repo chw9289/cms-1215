@@ -31,6 +31,10 @@ export const AUTH_STORAGE_KEY = 'cms-auth';
 export const LOGIN_URL = `${environment.apiUrl}/auth/login`;
 export const PROFILE_URL = `${environment.apiUrl}/auth/profile`;
 export const CHANGE_PASSWORD_URL = `${environment.apiUrl}/auth/change-password`;
+export const RESET_PASSWORD_URL = `${environment.apiUrl}/auth/reset-password`;
+
+/** RoleId for admin-only menus and actions; the API enforces the same role (AuthPolicies.Admin). */
+export const ADMIN_ROLE = 'Admin';
 
 /** POST /api/auth/change-password body: plain-text passwords only (never a hash). */
 export interface ChangePasswordRequest {

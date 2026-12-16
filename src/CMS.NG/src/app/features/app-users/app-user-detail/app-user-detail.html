@@ -8,8 +8,6 @@
   <div class="actions">
     <p-button label="返回" icon="pi pi-arrow-left" severity="secondary" data-testid="back-btn" (onClick)="back()" />
     @if (user()) {
-      <p-button label="重設密碼" icon="pi pi-key" severity="warn" [outlined]="true" data-testid="reset-password-btn"
-                [loading]="resetting()" (onClick)="resetPassword()" />
       <p-button label="刪除" icon="pi pi-trash" severity="danger" [outlined]="true" data-testid="delete-btn" (onClick)="remove()" />
       <p-button label="編輯" icon="pi pi-pencil" severity="success" data-testid="edit-btn" (onClick)="edit()" />
     }

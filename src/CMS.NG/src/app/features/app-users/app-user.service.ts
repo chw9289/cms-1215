@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '@env/environment';
+import { RESET_PASSWORD_URL } from '@core/services/auth.service';
 import { AppUser, AppUserQuery, AppUserRequest } from './app-user.model';
 
 @Injectable({ providedIn: 'root' })
@@ -31,9 +32,12 @@ export class AppUserService {
     return this.http.put<void>(this.baseUrl, request);
   }
 
-  /** Resets the password to the system default; no body. */
-  resetPassword(pkid: number): Observable<void> {
-    return this.http.post<void>(`${this.baseUrl}/${pkid}/reset-password`, null);
+  /**
+   * Admin only: resets the user's password to the system default (SysConfig). Sends only the UserId;
+   * the API answers 204 with no body, so no password or hash is ever sent or received. Non-Admin → 403.
+   */
+  resetPassword(userId: string): Observable<void> {
+    return this.http.post<void>(RESET_PASSWORD_URL, { userId });
   }
 
   delete(pkid: number): Observable<void> {

@@ -15,15 +15,13 @@ public interface IAppUserRepository
     /// <summary>Updates UserName / IsActive / roles. Never touches UserId or PasswordHash.</summary>
     Task<bool> UpdateAsync(AppUserRequest request);
 
-    /// <summary>Sets PasswordHash and PasswordUpdatedTime; false when the user does not exist.</summary>
-    Task<bool> ResetPasswordAsync(int pkid, string passwordHash);
-
     /// <summary>Self-service profile edit: sets only UserName for the given UserId; false when the user does not exist.</summary>
     Task<bool> UpdateUserNameAsync(string userId, string userName);
 
-    /// <summary>Self-service password change: sets PasswordHash and PasswordUpdatedTime for the given UserId;
-    /// false when the user does not exist. The caller has already verified the current password.</summary>
-    Task<bool> ChangePasswordAsync(string userId, string passwordHash);
+    /// <summary>Sets PasswordHash (already hashed) and PasswordUpdatedTime = now (UTC) for the given UserId;
+    /// false when the user does not exist. Used by self-service change-password (after the current password is
+    /// verified) and the Admin reset-to-default. The only way PasswordHash changes after create.</summary>
+    Task<bool> SetPasswordAsync(string userId, string passwordHash);
 
     Task<bool> DeleteAsync(int pkid);
 

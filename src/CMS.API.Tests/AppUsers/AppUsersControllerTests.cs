@@ -240,36 +240,6 @@ public class AppUsersControllerTests : IDisposable
         Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
     }
 
-    // ---------- Reset password ----------
-
-    [Fact]
-    public async Task ResetPassword_Existing_Returns204_ResetsHashAndTime()
-    {
-        var before = DateTime.UtcNow.AddSeconds(-1);
-
-        var res = await _client.PostAsync($"{Url}/3/reset-password", null);
-
-        Assert.Equal(HttpStatusCode.NoContent, res.StatusCode);
-        Assert.Equal(DefaultHash, _factory.AppUsers.GetPasswordHash(3));
-        var fetched = await _client.GetFromJsonAsync<AppUser>($"{Url}/3");
-        Assert.True(fetched!.PasswordUpdatedTime >= before);
-    }
-
-    [Fact]
-    public async Task ResetPassword_Missing_Returns404()
-        => Assert.Equal(HttpStatusCode.NotFound, (await _client.PostAsync($"{Url}/999/reset-password", null)).StatusCode);
-
-    [Fact]
-    public async Task ResetPassword_DefaultPasswordNotConfigured_Returns500_AndKeepsHash()
-    {
-        _factory.SysConfig.Values.Remove("appConfig");
-
-        var res = await _client.PostAsync($"{Url}/2/reset-password", null);
-
-        Assert.Equal(HttpStatusCode.InternalServerError, res.StatusCode);
-        Assert.Equal("seed-hash-2", _factory.AppUsers.GetPasswordHash(2));
-    }
-
     // ---------- Delete ----------
 
     [Fact]

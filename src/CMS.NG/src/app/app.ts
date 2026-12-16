@@ -2,7 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { ToastModule } from 'primeng/toast';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
-import { AuthService } from '@core/services/auth.service';
+import { ADMIN_ROLE, AuthService } from '@core/services/auth.service';
 
 export interface NavItem {
   label: string;
@@ -18,9 +18,6 @@ export interface NavGroup {
   /** Shown only to users holding this role (from the token's role claims). Omit = everyone. */
   requiredRole?: string;
 }
-
-/** Role whose holders see the 系統管理 Admin menu group. */
-export const ADMIN_ROLE = 'Admin';
 
 @Component({
   selector: 'app-root',

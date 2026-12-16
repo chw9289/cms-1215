@@ -29,7 +29,6 @@ export class AppUserDetail implements OnInit {
   protected readonly roles = signal<AppRoleLookup[]>([]);
   protected readonly loading = signal(true);
   protected readonly notFound = signal(false);
-  protected readonly resetting = signal(false);
 
   /** Assigned roles as display labels; unknown ids fall back to the raw RoleId. */
   protected readonly roleLabels = computed(() => {
@@ -63,38 +62,6 @@ export class AppUserDetail implements OnInit {
 
   protected edit(): void {
     this.router.navigate(['/app-users', this.id(), 'edit']);
-  }
-
-  /** 重設密碼 — server resets PasswordHash to the SysConfig default password. */
-  protected resetPassword(): void {
-    const user = this.user();
-    if (!user) return;
-    this.confirm.confirm({
-      header: '重設密碼',
-      message: `確定要將「${escapeHtml(user.userId)}」的密碼重設為系統預設密碼？`,
-      icon: 'pi pi-key',
-      acceptLabel: '重設',
-      rejectLabel: '取消',
-      acceptButtonProps: { severity: 'warn' },
-      rejectButtonProps: { severity: 'secondary', outlined: true },
-      accept: () => {
-        this.resetting.set(true);
-        this.service.resetPassword(user.pkid).subscribe({
-          next: () => {
-            this.messages.add({ severity: 'success', summary: '已重設密碼', detail: user.userId });
-            // refresh PasswordUpdatedTime
-            this.service.getById(user.pkid).subscribe({
-              next: (u) => {
-                this.user.set(u);
-                this.resetting.set(false);
-              },
-              error: () => this.resetting.set(false),
-            });
-          },
-          error: () => this.resetting.set(false),
-        });
-      },
-    });
   }
 
   protected remove(): void {

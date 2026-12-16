@@ -40,10 +40,9 @@ describe('AppUserDetail', () => {
   }
 
   beforeEach(async () => {
-    service = jasmine.createSpyObj<AppUserService>('AppUserService', ['getById', 'delete', 'resetPassword']);
+    service = jasmine.createSpyObj<AppUserService>('AppUserService', ['getById', 'delete']);
     service.getById.and.returnValue(of(user));
     service.delete.and.returnValue(of(undefined));
-    service.resetPassword.and.returnValue(of(undefined));
     const lookups = jasmine.createSpyObj<LookupService>('LookupService', ['appRoles']);
     lookups.appRoles.and.returnValue(of([{ pkid: 1, roleId: 'Admin', roleName: 'Administrator' }]));
 
@@ -98,30 +97,10 @@ describe('AppUserDetail', () => {
     expect(router.navigate).toHaveBeenCalledWith(['/app-users']);
   });
 
-  it('resets the password after confirmation and refreshes the update time', async () => {
+  it('has no reset-password button (it lives on the edit form, for Admins only)', async () => {
     await create('2');
-    const spy = acceptConfirm();
-    service.getById.and.returnValue(of({ ...user, passwordUpdatedTime: '2026-12-15T02:00:00' }));
-
-    clickPButton(el, 'reset-password-btn');
-    fixture.detectChanges();
-
-    expect((spy.calls.mostRecent().args[0] as Confirmation).message).toContain('helen');
-    expect(service.resetPassword).toHaveBeenCalledOnceWith(2);
-    expect(service.getById).toHaveBeenCalledTimes(2);
-    expect(text('passwordUpdatedTime')).not.toBe('—');
-  });
-
-  it('does not reset the password when the confirmation is rejected', async () => {
-    await create('2');
-    spyOn(TestBed.inject(ConfirmationService), 'confirm').and.callFake((c: Confirmation) => {
-      c.reject?.();
-      return TestBed.inject(ConfirmationService);
-    });
-
-    clickPButton(el, 'reset-password-btn');
-
-    expect(service.resetPassword).not.toHaveBeenCalled();
+    expect(el.querySelector('[data-testid="edit-btn"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="reset-password-btn"]')).toBeNull();
   });
 
   it('deletes after confirmation and returns to the list', async () => {

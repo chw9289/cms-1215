@@ -125,18 +125,6 @@ public class FakeAppUserRepository : IAppUserRepository
         }
     }
 
-    public Task<bool> ResetPasswordAsync(int pkid, string passwordHash)
-    {
-        lock (_lock)
-        {
-            var row = _rows.FirstOrDefault(r => r.User.Pkid == pkid);
-            if (row is null) return Task.FromResult(false);
-            row.PasswordHash = passwordHash;
-            row.User.PasswordUpdatedTime = DateTime.UtcNow;
-            return Task.FromResult(true);
-        }
-    }
-
     public Task<bool> UpdateUserNameAsync(string userId, string userName)
     {
         lock (_lock)
@@ -149,7 +137,7 @@ public class FakeAppUserRepository : IAppUserRepository
         }
     }
 
-    public Task<bool> ChangePasswordAsync(string userId, string passwordHash)
+    public Task<bool> SetPasswordAsync(string userId, string passwordHash)
     {
         lock (_lock)
         {

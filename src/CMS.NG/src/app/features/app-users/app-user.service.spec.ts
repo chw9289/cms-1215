@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { environment } from '@env/environment';
+import { RESET_PASSWORD_URL } from '@core/services/auth.service';
 import { AppUser, AppUserRequest } from './app-user.model';
 import { AppUserService } from './app-user.service';
 
@@ -66,12 +67,13 @@ describe('AppUserService', () => {
     expect(completed).toBeTrue();
   });
 
-  it('resetPassword() POSTs to /app-users/{pkid}/reset-password with no body', () => {
+  it('resetPassword() POSTs only the UserId to /auth/reset-password', () => {
     let completed = false;
-    service.resetPassword(5).subscribe({ complete: () => (completed = true) });
-    const req = http.expectOne(`${url}/5/reset-password`);
+    service.resetPassword('jenny').subscribe({ complete: () => (completed = true) });
+    const req = http.expectOne(`${environment.apiUrl}/auth/reset-password`);
+    expect(RESET_PASSWORD_URL).toBe(`${environment.apiUrl}/auth/reset-password`);
     expect(req.request.method).toBe('POST');
-    expect(req.request.body).toBeNull();
+    expect(req.request.body).toEqual({ userId: 'jenny' });
     req.flush(null, { status: 204, statusText: 'No Content' });
     expect(completed).toBeTrue();
   });
