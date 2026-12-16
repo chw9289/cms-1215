@@ -38,7 +38,7 @@ public class MenuGroupsControllerTests : IDisposable
 
         Assert.Equal(["Home", "Admin", "Course"], menu.Select(g => g.LabelEn));
         Assert.Equal(
-            ["/featured-promo-items", "/app-roles", "/app-users", "/publish-statuses", "/courses", "/partners", "/course-groups"],
+            ["/featured-promo-items", "/app-roles", "/app-users", "/publish-statuses", "/menu-groups", "/courses", "/partners", "/course-groups"],
             Routes(menu));
         var admin = menu[1];
         Assert.Equal(("系統管理", "pi pi-shield"), (admin.LabelZh, admin.Icon));
@@ -53,7 +53,7 @@ public class MenuGroupsControllerTests : IDisposable
         var menu = await MineAsync("ann", "admin");
 
         Assert.Contains("/publish-statuses", Routes(menu));
-        Assert.Equal(7, Routes(menu).Count);
+        Assert.Equal(8, Routes(menu).Count);
     }
 
     [Fact]
@@ -198,7 +198,7 @@ public class MenuGroupsControllerTests : IDisposable
         Assert.Equal(["Course", "Home", "Admin"], tree.Select(g => g.LabelEn));
         Assert.False(tree[1].IsActive);
         var admin = tree[2];
-        Assert.Equal(["/app-roles", "/app-users", "/publish-statuses"], admin.Items.Select(i => i.Route));
+        Assert.Equal(["/app-roles", "/app-users", "/publish-statuses", "/menu-groups"], admin.Items.Select(i => i.Route));
         var users = admin.Items[1];
         Assert.False(users.IsActive);
         Assert.Equal((FakeMenuRepository.AdminGroup, 2), (users.MenuGroupPkid, users.DisplayOrder));

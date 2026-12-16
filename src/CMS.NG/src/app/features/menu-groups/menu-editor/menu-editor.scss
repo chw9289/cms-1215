@@ -1,0 +1,59 @@
+.entry-icon {
+  margin: 0 0.5rem 0 0.25rem;
+  width: 1rem;
+}
+
+.group-label {
+  font-weight: 600;
+}
+
+tr.inactive td {
+  color: var(--p-text-muted-color);
+}
+
+.icon-class {
+  font-family: monospace;
+  font-size: 0.85rem;
+  color: var(--p-text-muted-color);
+}
+
+.status-col {
+  width: 6rem;
+}
+
+.actions-col {
+  width: 10rem;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.icon-input {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+
+  input {
+    flex: 1;
+  }
+}
+
+.icon-preview {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1px solid var(--p-content-border-color);
+  border-radius: 6px;
+}
+
+.form-field.inline {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+
+  .hint {
+    flex-basis: 100%;
+  }
+}

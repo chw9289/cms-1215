@@ -1,9 +1,13 @@
 import { Routes } from '@angular/router';
 import { authGuard, guestGuard } from '@core/guards/auth.guard';
 import { MenuRouteData, landingGuard, menuGuard } from '@core/guards/menu.guard';
+import { ADMIN_ROLE } from '@core/services/auth.service';
 
 /** Pages that belong to no menu item: open to every signed-in user (menuGuard). */
 const menuFree: MenuRouteData = { menuFree: true };
+
+/** Menu maintenance pages: Admin only, whatever the menu grants say. */
+const adminOnly: MenuRouteData = { requiredRole: ADMIN_ROLE };
 
 /**
  * Everything behind the login. menuGuard opens a page only when its first URL segment is an item of the user's
@@ -178,6 +182,13 @@ const protectedRoutes: Routes = [
       import('@features/featured-promo-items/featured-promo-item-list/featured-promo-item-list').then(
         (m) => m.FeaturedPromoItemList,
       ),
+  },
+  {
+    // 選單管理: one page (tree + dialog), not the list / detail / form set.
+    path: 'menu-groups',
+    title: '選單管理 Menu',
+    data: adminOnly,
+    loadComponent: () => import('@features/menu-groups/menu-editor/menu-editor').then((m) => m.MenuEditor),
   },
   {
     // The signed-in user's own profile (every role).

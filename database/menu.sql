@@ -95,3 +95,15 @@ END
 GO
 
 /* ---------- Menu items added after the initial seed (no grants) ---------- */
+
+-- 選單管理 Menu editor (Admin only: the page and its API require the Admin role whatever the grants say).
+IF NOT EXISTS (SELECT 1 FROM [dbo].[MenuItem] WHERE Route = N'/menu-groups')
+BEGIN
+	DECLARE @adminGroup int = (SELECT MenuGroup_pkid FROM [dbo].[MenuItem] WHERE Route = N'/app-roles');
+	IF @adminGroup IS NULL SELECT TOP 1 @adminGroup = pkid FROM [dbo].[MenuGroup] WHERE LabelEn = N'Admin' ORDER BY pkid;
+	IF @adminGroup IS NOT NULL
+		INSERT INTO [dbo].[MenuItem] (MenuGroup_pkid, LabelZh, LabelEn, Route, Icon, DisplayOrder)
+		SELECT @adminGroup, N'選單管理', N'Menu', N'/menu-groups', N'pi pi-bars', ISNULL(MAX(DisplayOrder), 0) + 1
+		FROM [dbo].[MenuItem] WHERE MenuGroup_pkid = @adminGroup;
+END
+GO

@@ -34,6 +34,35 @@ public class FakeMenuRepository : IMenuRepository
         foreach (var role in new[] { "User", "Editor" })
             foreach (var item in _items.Where(i => i.MenuGroupPkid != admin))
                 Grant(role, item.Pkid);
+
+        // Added after the initial seed (no grants), as in database/menu.sql.
+        AddItem(admin, "選單管理", "Menu", "/menu-groups", "pi pi-bars", 4);
+    }
+
+    /// <summary>RoleIds that hold a grant on the item (for asserting cascades).</summary>
+    public IReadOnlyList<string> GrantedRoles(int itemPkid)
+    {
+        lock (_lock) return [.. _grants.Where(g => g.ItemPkid == itemPkid).Select(g => g.RoleId)];
+    }
+
+    public MenuItem Item(int pkid)
+    {
+        lock (_lock) return Copy(_items.Single(i => i.Pkid == pkid));
+    }
+
+    public MenuGroup Group(int pkid)
+    {
+        lock (_lock) return CopyGroup(_groups.Single(g => g.Pkid == pkid));
+    }
+
+    public bool HasGroup(int pkid)
+    {
+        lock (_lock) return _groups.Any(g => g.Pkid == pkid);
+    }
+
+    public bool HasItem(int pkid)
+    {
+        lock (_lock) return _items.Any(i => i.Pkid == pkid);
     }
 
     // ---------- Test setup ----------
@@ -100,16 +129,7 @@ public class FakeMenuRepository : IMenuRepository
     public Task<IReadOnlyList<MenuGroup>> GetTreeAsync()
     {
         lock (_lock)
-            return Task.FromResult<IReadOnlyList<MenuGroup>>(_groups.AsEnumerable().Reverse().Select(g => new MenuGroup
-            {
-                Pkid = g.Pkid, LabelZh = g.LabelZh, LabelEn = g.LabelEn, Icon = g.Icon,
-                DisplayOrder = g.DisplayOrder, IsActive = g.IsActive,
-                Items = [.. _items.AsEnumerable().Reverse().Where(i => i.MenuGroupPkid == g.Pkid).Select(i => new MenuItem
-                {
-                    Pkid = i.Pkid, MenuGroupPkid = i.MenuGroupPkid, LabelZh = i.LabelZh, LabelEn = i.LabelEn,
-                    Route = i.Route, Icon = i.Icon, DisplayOrder = i.DisplayOrder, IsActive = i.IsActive,
-                })],
-            }).ToList());
+            return Task.FromResult<IReadOnlyList<MenuGroup>>(_groups.AsEnumerable().Reverse().Select(CopyGroup).ToList());
     }
 
     public Task<IReadOnlyCollection<int>> GetGrantedItemPkidsAsync(IReadOnlyCollection<string> roleIds)
@@ -119,4 +139,97 @@ public class FakeMenuRepository : IMenuRepository
                 .Where(g => roleIds.Contains(g.RoleId, StringComparer.OrdinalIgnoreCase))
                 .Select(g => g.ItemPkid).Distinct().ToList());
     }
+
+    // ---------- Write side ----------
+
+    public Task<MenuGroup?> GetGroupAsync(int pkid)
+    {
+        lock (_lock)
+            return Task.FromResult(_groups.SingleOrDefault(g => g.Pkid == pkid) is { } g ? CopyGroup(g) : null);
+    }
+
+    public Task<int> CreateGroupAsync(MenuGroupRequest request)
+    {
+        lock (_lock)
+            return Task.FromResult(AddGroup(request.LabelZh, request.LabelEn, request.Icon,
+                _groups.Select(g => g.DisplayOrder).DefaultIfEmpty(0).Max() + 1, request.IsActive));
+    }
+
+    public Task<bool> UpdateGroupAsync(int pkid, MenuGroupRequest request)
+    {
+        lock (_lock)
+        {
+            var g = _groups.SingleOrDefault(g => g.Pkid == pkid);
+            if (g is null) return Task.FromResult(false);
+            (g.LabelZh, g.LabelEn, g.Icon, g.IsActive) = (request.LabelZh, request.LabelEn, request.Icon, request.IsActive);
+            return Task.FromResult(true);
+        }
+    }
+
+    public Task<bool> DeleteGroupAsync(int pkid)
+    {
+        lock (_lock)
+        {
+            // Mirrors FK_MenuItem_MenuGroup (no cascade).
+            if (_items.Any(i => i.MenuGroupPkid == pkid)) throw new InvalidOperationException("FK_MenuItem_MenuGroup");
+            return Task.FromResult(_groups.RemoveAll(g => g.Pkid == pkid) > 0);
+        }
+    }
+
+    public Task<MenuItem?> GetItemAsync(int pkid)
+    {
+        lock (_lock)
+            return Task.FromResult(_items.SingleOrDefault(i => i.Pkid == pkid) is { } i ? Copy(i) : null);
+    }
+
+    public Task<bool> RouteExistsAsync(string route, int? exceptPkid = null)
+    {
+        lock (_lock)
+            return Task.FromResult(_items.Any(i =>
+                string.Equals(i.Route, route, StringComparison.OrdinalIgnoreCase) && i.Pkid != exceptPkid));
+    }
+
+    public Task<int> CreateItemAsync(MenuItemRequest r)
+    {
+        lock (_lock)
+            return Task.FromResult(AddItem(r.MenuGroupPkid, r.LabelZh, r.LabelEn, r.Route, r.Icon, NextItemOrder(r.MenuGroupPkid), r.IsActive));
+    }
+
+    public Task<bool> UpdateItemAsync(int pkid, MenuItemRequest r)
+    {
+        lock (_lock)
+        {
+            var i = _items.SingleOrDefault(i => i.Pkid == pkid);
+            if (i is null) return Task.FromResult(false);
+            if (i.MenuGroupPkid != r.MenuGroupPkid) i.DisplayOrder = NextItemOrder(r.MenuGroupPkid);
+            (i.MenuGroupPkid, i.LabelZh, i.LabelEn, i.Route, i.Icon, i.IsActive) =
+                (r.MenuGroupPkid, r.LabelZh, r.LabelEn, r.Route, r.Icon, r.IsActive);
+            return Task.FromResult(true);
+        }
+    }
+
+    public Task<bool> DeleteItemAsync(int pkid)
+    {
+        lock (_lock)
+        {
+            _grants.RemoveAll(g => g.ItemPkid == pkid); // FK ON DELETE CASCADE
+            return Task.FromResult(_items.RemoveAll(i => i.Pkid == pkid) > 0);
+        }
+    }
+
+    private int NextItemOrder(int groupPkid)
+        => _items.Where(i => i.MenuGroupPkid == groupPkid).Select(i => i.DisplayOrder).DefaultIfEmpty(0).Max() + 1;
+
+    private MenuGroup CopyGroup(MenuGroup g) => new()
+    {
+        Pkid = g.Pkid, LabelZh = g.LabelZh, LabelEn = g.LabelEn, Icon = g.Icon,
+        DisplayOrder = g.DisplayOrder, IsActive = g.IsActive,
+        Items = [.. _items.AsEnumerable().Reverse().Where(i => i.MenuGroupPkid == g.Pkid).Select(Copy)],
+    };
+
+    private static MenuItem Copy(MenuItem i) => new()
+    {
+        Pkid = i.Pkid, MenuGroupPkid = i.MenuGroupPkid, LabelZh = i.LabelZh, LabelEn = i.LabelEn,
+        Route = i.Route, Icon = i.Icon, DisplayOrder = i.DisplayOrder, IsActive = i.IsActive,
+    };
 }

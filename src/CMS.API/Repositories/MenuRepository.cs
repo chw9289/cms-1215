@@ -33,4 +33,95 @@ public class MenuRepository(IDbConnectionFactory db) : IMenuRepository
             "SELECT DISTINCT MenuItem_pkid FROM AppRoleMenuItem WHERE RoleId IN @roleIds",
             new { roleIds })).ToList();
     }
+
+    private const string GroupColumns = "pkid AS Pkid, LabelZh, LabelEn, Icon, DisplayOrder, IsActive";
+    private const string ItemColumns =
+        "pkid AS Pkid, MenuGroup_pkid AS MenuGroupPkid, LabelZh, LabelEn, Route, Icon, DisplayOrder, IsActive";
+
+    // ---------- Menu groups ----------
+
+    public async Task<MenuGroup?> GetGroupAsync(int pkid)
+    {
+        using var conn = db.CreateConnection();
+        var group = await conn.QuerySingleOrDefaultAsync<MenuGroup>(
+            $"SELECT {GroupColumns} FROM MenuGroup WHERE pkid = @pkid", new { pkid });
+        if (group is null) return null;
+        group.Items = [.. await conn.QueryAsync<MenuItem>(
+            $"SELECT {ItemColumns} FROM MenuItem WHERE MenuGroup_pkid = @pkid", new { pkid })];
+        return group;
+    }
+
+    public async Task<int> CreateGroupAsync(MenuGroupRequest request)
+    {
+        using var conn = db.CreateConnection();
+        return await conn.ExecuteScalarAsync<int>("""
+            INSERT INTO MenuGroup (LabelZh, LabelEn, Icon, DisplayOrder, IsActive)
+            VALUES (@LabelZh, @LabelEn, @Icon, (SELECT ISNULL(MAX(DisplayOrder), 0) + 1 FROM MenuGroup), @IsActive);
+            SELECT CAST(SCOPE_IDENTITY() AS int);
+            """, request);
+    }
+
+    public async Task<bool> UpdateGroupAsync(int pkid, MenuGroupRequest request)
+    {
+        using var conn = db.CreateConnection();
+        return await conn.ExecuteAsync("""
+            UPDATE MenuGroup SET LabelZh = @LabelZh, LabelEn = @LabelEn, Icon = @Icon, IsActive = @IsActive
+            WHERE pkid = @pkid
+            """, new { pkid, request.LabelZh, request.LabelEn, request.Icon, request.IsActive }) > 0;
+    }
+
+    public async Task<bool> DeleteGroupAsync(int pkid)
+    {
+        using var conn = db.CreateConnection();
+        return await conn.ExecuteAsync("DELETE FROM MenuGroup WHERE pkid = @pkid", new { pkid }) > 0;
+    }
+
+    // ---------- Menu items ----------
+
+    public async Task<MenuItem?> GetItemAsync(int pkid)
+    {
+        using var conn = db.CreateConnection();
+        return await conn.QuerySingleOrDefaultAsync<MenuItem>(
+            $"SELECT {ItemColumns} FROM MenuItem WHERE pkid = @pkid", new { pkid });
+    }
+
+    public async Task<bool> RouteExistsAsync(string route, int? exceptPkid = null)
+    {
+        using var conn = db.CreateConnection();
+        return await conn.ExecuteScalarAsync<int>(
+            "SELECT COUNT(*) FROM MenuItem WHERE Route = @route AND (@exceptPkid IS NULL OR pkid <> @exceptPkid)",
+            new { route, exceptPkid }) > 0;
+    }
+
+    public async Task<int> CreateItemAsync(MenuItemRequest request)
+    {
+        using var conn = db.CreateConnection();
+        return await conn.ExecuteScalarAsync<int>("""
+            INSERT INTO MenuItem (MenuGroup_pkid, LabelZh, LabelEn, Route, Icon, DisplayOrder, IsActive)
+            VALUES (@MenuGroupPkid, @LabelZh, @LabelEn, @Route, @Icon,
+                    (SELECT ISNULL(MAX(DisplayOrder), 0) + 1 FROM MenuItem WHERE MenuGroup_pkid = @MenuGroupPkid),
+                    @IsActive);
+            SELECT CAST(SCOPE_IDENTITY() AS int);
+            """, request);
+    }
+
+    public async Task<bool> UpdateItemAsync(int pkid, MenuItemRequest request)
+    {
+        using var conn = db.CreateConnection();
+        return await conn.ExecuteAsync("""
+            UPDATE MenuItem SET
+                DisplayOrder = CASE WHEN MenuGroup_pkid = @MenuGroupPkid THEN DisplayOrder
+                    ELSE (SELECT ISNULL(MAX(o.DisplayOrder), 0) + 1 FROM MenuItem o WHERE o.MenuGroup_pkid = @MenuGroupPkid) END,
+                MenuGroup_pkid = @MenuGroupPkid, LabelZh = @LabelZh, LabelEn = @LabelEn, Route = @Route,
+                Icon = @Icon, IsActive = @IsActive
+            WHERE pkid = @pkid
+            """, new { pkid, request.MenuGroupPkid, request.LabelZh, request.LabelEn, request.Route, request.Icon, request.IsActive }) > 0;
+    }
+
+    public async Task<bool> DeleteItemAsync(int pkid)
+    {
+        // AppRoleMenuItem rows go with it (FK ON DELETE CASCADE).
+        using var conn = db.CreateConnection();
+        return await conn.ExecuteAsync("DELETE FROM MenuItem WHERE pkid = @pkid", new { pkid }) > 0;
+    }
 }
