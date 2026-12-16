@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using CMS.API.Controllers;
@@ -17,7 +16,6 @@ namespace CMS.API.Tests.Auth;
 public class ResetPasswordTests : IDisposable
 {
     private const string Url = "/api/auth/reset-password";
-    private const string CallerPassword = "S3cret!pw";
     private const int JennyPkid = 3;
 
     /// <summary>Differs from the fake's seed default, to prove the value is read from SysConfig per request.</summary>
@@ -30,7 +28,7 @@ public class ResetPasswordTests : IDisposable
     public ResetPasswordTests()
     {
         _client = _factory.CreateClient();
-        _factory.AppUsers.SetPasswordHash("helen", DefaultPasswordHasher.ComputeHash(CallerPassword));
+        _factory.UseKnownPassword("helen");
         _jennyOriginalTime = _factory.AppUsers.GetByIdAsync(JennyPkid).Result!.PasswordUpdatedTime;
     }
 
@@ -48,25 +46,11 @@ public class ResetPasswordTests : IDisposable
         _factory.SysConfig.Values["appConfig"] = json;
     }
 
-    /// <summary>Adds an active user with the given roles whose password is <see cref="CallerPassword"/>.</summary>
-    private async Task AddUserAsync(string userId, params string[] roles)
-        => await _factory.AppUsers.CreateAsync(
-            new AppUserRequest { UserId = userId, UserName = userId, IsActive = true, RoleIds = [.. roles] },
-            DefaultPasswordHasher.ComputeHash(CallerPassword));
+    private Task AddUserAsync(string userId, params string[] roles) => _factory.AddUserAsync(userId, roles);
 
-    private async Task<string> LoginAsync(string userId)
-    {
-        var res = await _client.PostAsJsonAsync("/api/auth/login", new { userId, password = CallerPassword });
-        res.EnsureSuccessStatusCode();
-        return (await res.Content.ReadFromJsonAsync<LoginResponse>())!.AccessToken;
-    }
+    private Task<string> LoginAsync(string userId) => _client.LoginAsync(userId);
 
-    private async Task<HttpResponseMessage> PostAsync(object body, string? token)
-    {
-        var req = new HttpRequestMessage(HttpMethod.Post, Url) { Content = JsonContent.Create(body) };
-        if (token is not null) req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        return await _client.SendAsync(req);
-    }
+    private Task<HttpResponseMessage> PostAsync(object body, string? token) => _client.SendAsync(HttpMethod.Post, Url, token, body);
 
     private string? JennyHash => _factory.AppUsers.GetPasswordHash(JennyPkid);
 
@@ -192,7 +176,7 @@ public class ResetPasswordTests : IDisposable
     public async Task NonAdmin_CannotResetThemselvesEither()
     {
         await AddUserAsync("bob");
-        var bobHash = DefaultPasswordHasher.ComputeHash(CallerPassword);
+        var bobHash = DefaultPasswordHasher.ComputeHash(RealJwt.Password);
 
         var res = await PostAsync(new { userId = "bob" }, await LoginAsync("bob"));
 
@@ -214,10 +198,8 @@ public class ResetPasswordTests : IDisposable
     [Fact]
     public async Task OldAppUsersResetRoute_IsGone()
     {
-        var req = new HttpRequestMessage(HttpMethod.Post, $"/api/app-users/{JennyPkid}/reset-password");
-        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await LoginAsync("helen"));
-
-        var res = await _client.SendAsync(req);
+        var res = await _client.SendAsync(
+            HttpMethod.Post, $"/api/app-users/{JennyPkid}/reset-password", await LoginAsync("helen"));
 
         Assert.False(res.IsSuccessStatusCode);
         await AssertJennyUnchangedAsync();
