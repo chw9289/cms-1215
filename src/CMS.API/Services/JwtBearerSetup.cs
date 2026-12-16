@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using CMS.API.Repositories;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 
@@ -7,6 +9,8 @@ namespace CMS.API.Services;
 /// Bearer validation for tokens issued by <see cref="AccessTokenService"/>.
 /// The validation key is the same SysConfig <c>appConfig.symmetricSecurityKey</c>, read per request
 /// (only when a Bearer header is present), so rotating the key in the database revokes older tokens at once.
+/// Each valid token is then checked against the database: a deleted or deactivated user is refused (401), and the
+/// role claims are replaced by the user's current roles, so demoting or promoting a user takes effect at once.
 /// </summary>
 public static class JwtBearerSetup
 {
@@ -44,6 +48,24 @@ public static class JwtBearerSetup
                     context.HttpContext.Items[SigningKeyItem] = key;
                 // No usable key → resolver returns nothing → token rejected with 401.
             },
+            OnTokenValidated = RefreshFromDatabaseAsync,
         };
+    }
+
+    /// <summary>The token says who the caller is; the database says whether they may still act, and with which roles.</summary>
+    public static async Task RefreshFromDatabaseAsync(TokenValidatedContext context)
+    {
+        var identity = context.Principal?.Identity as ClaimsIdentity;
+        var userId = identity?.FindFirst(AccessTokenService.UserIdClaim)?.Value;
+        var users = context.HttpContext.RequestServices.GetRequiredService<IAppUserRepository>();
+        var user = userId is null ? null : await users.GetCredentialAsync(userId);
+        if (identity is null || user is null || !user.IsActive)
+        {
+            context.Fail("The user no longer exists or is inactive.");
+            return;
+        }
+
+        foreach (var claim in identity.FindAll(AccessTokenService.RoleClaim).ToList()) identity.RemoveClaim(claim);
+        identity.AddClaims(user.RoleIds.Select(r => new Claim(AccessTokenService.RoleClaim, r)));
     }
 }

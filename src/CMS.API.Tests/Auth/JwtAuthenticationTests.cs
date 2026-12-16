@@ -55,7 +55,7 @@ public class JwtAuthenticationTests : IDisposable
     private static string MintToken(string key, DateTime issuedAt, DateTime expires, string algorithm = SecurityAlgorithms.HmacSha256)
         => new JwtSecurityTokenHandler().CreateEncodedJwt(new SecurityTokenDescriptor
         {
-            Subject = new ClaimsIdentity([new Claim("sub", "helen"), new Claim(AccessTokenService.RoleClaim, "Admin")]),
+            Subject = new ClaimsIdentity([new Claim("sub", "helen"), new Claim(AccessTokenService.UserIdClaim, "helen"), new Claim(AccessTokenService.RoleClaim, "Admin")]),
             IssuedAt = issuedAt,
             NotBefore = issuedAt,
             Expires = expires,

@@ -8,6 +8,7 @@ public interface IAppRoleRepository
     Task<IEnumerable<AppRole>> QueryAsync(AppRoleQuery query);
     Task<AppRole?> GetByIdAsync(int pkid);
     Task<bool> RoleIdExistsAsync(string roleId);
+    /// <summary>Throws <see cref="DuplicateKeyException"/> when the RoleId was taken meanwhile.</summary>
     Task<int> CreateAsync(AppRoleRequest request);
     Task<bool> UpdateAsync(AppRoleRequest request);
     Task<bool> DeleteAsync(int pkid);

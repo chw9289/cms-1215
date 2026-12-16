@@ -9,7 +9,14 @@ public interface IAppUserRepository
     Task<AppUser?> GetByIdAsync(int pkid);
     Task<bool> UserIdExistsAsync(string userId);
 
-    /// <summary>Inserts the user with the given (already hashed) password and syncs AppUserRole.</summary>
+    /// <summary>UserIds of active users holding the role (RoleId compared by DB collation).</summary>
+    Task<IReadOnlyList<string>> GetActiveUserIdsInRoleAsync(string roleId);
+
+    /// <summary>Which of the given UserIds exist (as stored).</summary>
+    Task<IReadOnlyList<string>> ExistingUserIdsAsync(IEnumerable<string> userIds);
+
+    /// <summary>Inserts the user with the given (already hashed) password and syncs AppUserRole.
+    /// Throws <see cref="DuplicateKeyException"/> when the UserId was taken meanwhile.</summary>
     Task<int> CreateAsync(AppUserRequest request, string passwordHash);
 
     /// <summary>Updates UserName / IsActive / roles. Never touches UserId or PasswordHash.</summary>

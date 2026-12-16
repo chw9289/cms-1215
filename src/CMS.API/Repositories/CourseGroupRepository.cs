@@ -64,6 +64,12 @@ public class CourseGroupRepository(IDbConnectionFactory db) : ICourseGroupReposi
     public async Task<DeleteResult> DeleteAsync(short pkid)
     {
         using var conn = db.CreateConnection();
+        // FK_Course_CourseGroup is ON DELETE CASCADE: deleting a group would silently delete its courses
+        // (and their certification / job-category links). Refuse while any course uses it.
+        if (await conn.ExecuteScalarAsync<bool>(
+                "SELECT CASE WHEN EXISTS (SELECT 1 FROM Course WHERE CourseGroup_pkid = @pkid) THEN 1 ELSE 0 END",
+                new { pkid }))
+            return DeleteResult.InUse;
         try
         {
             var affected = await conn.ExecuteAsync("DELETE FROM CourseGroup WHERE pkid = @pkid", new { pkid });
@@ -71,7 +77,7 @@ public class CourseGroupRepository(IDbConnectionFactory db) : ICourseGroupReposi
         }
         catch (SqlException ex) when (ex.Number == ForeignKeyViolation)
         {
-            return DeleteResult.InUse; // still referenced by Course / PartnerCourseGroup
+            return DeleteResult.InUse; // still referenced by PartnerCourseGroup (or a course added since the check)
         }
     }
 }

@@ -3,6 +3,7 @@ using System.Text;
 using CMS.API.Data;
 using CMS.API.Models;
 using Dapper;
+using Microsoft.Data.SqlClient;
 
 namespace CMS.API.Repositories;
 
@@ -73,11 +74,19 @@ public class AppRoleRepository(IDbConnectionFactory db) : IAppRoleRepository
         conn.Open();
         using var tx = conn.BeginTransaction();
 
-        var pkid = await conn.ExecuteScalarAsync<int>("""
-            INSERT INTO AppRole (RoleId, RoleName, PermissionLevel, Description)
-            VALUES (@RoleId, @RoleName, @PermissionLevel, @Description);
-            SELECT CAST(SCOPE_IDENTITY() AS int);
-            """, request, tx);
+        int pkid;
+        try
+        {
+            pkid = await conn.ExecuteScalarAsync<int>("""
+                INSERT INTO AppRole (RoleId, RoleName, PermissionLevel, Description)
+                VALUES (@RoleId, @RoleName, @PermissionLevel, @Description);
+                SELECT CAST(SCOPE_IDENTITY() AS int);
+                """, request, tx);
+        }
+        catch (SqlException ex) when (DuplicateKeyException.Matches(ex))
+        {
+            throw new DuplicateKeyException(ex);
+        }
 
         await SyncUsersAsync(conn, tx, request.RoleId, request.UserIds);
         tx.Commit();

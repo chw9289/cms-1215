@@ -3,6 +3,7 @@ using System.Text;
 using CMS.API.Data;
 using CMS.API.Models;
 using Dapper;
+using Microsoft.Data.SqlClient;
 
 namespace CMS.API.Repositories;
 
@@ -85,12 +86,20 @@ public class AppUserRepository(IDbConnectionFactory db) : IAppUserRepository
         conn.Open();
         using var tx = conn.BeginTransaction();
 
-        var pkid = await conn.ExecuteScalarAsync<int>("""
-            INSERT INTO AppUser (UserId, UserName, IsActive, PasswordHash, PasswordUpdatedTime)
-            VALUES (@UserId, @UserName, @IsActive, @PasswordHash, GETUTCDATE());
-            SELECT CAST(SCOPE_IDENTITY() AS int);
-            """,
-            new { request.UserId, request.UserName, request.IsActive, PasswordHash = passwordHash }, tx);
+        int pkid;
+        try
+        {
+            pkid = await conn.ExecuteScalarAsync<int>("""
+                INSERT INTO AppUser (UserId, UserName, IsActive, PasswordHash, PasswordUpdatedTime)
+                VALUES (@UserId, @UserName, @IsActive, @PasswordHash, GETUTCDATE());
+                SELECT CAST(SCOPE_IDENTITY() AS int);
+                """,
+                new { request.UserId, request.UserName, request.IsActive, PasswordHash = passwordHash }, tx);
+        }
+        catch (SqlException ex) when (DuplicateKeyException.Matches(ex))
+        {
+            throw new DuplicateKeyException(ex);
+        }
 
         await SyncRolesAsync(conn, tx, request.UserId, request.RoleIds);
         tx.Commit();
@@ -148,6 +157,24 @@ public class AppUserRepository(IDbConnectionFactory db) : IAppUserRepository
         await conn.ExecuteAsync("DELETE FROM AppUser WHERE pkid = @pkid", new { pkid }, tx);
         tx.Commit();
         return true;
+    }
+
+    public async Task<IReadOnlyList<string>> GetActiveUserIdsInRoleAsync(string roleId)
+    {
+        using var conn = db.CreateConnection();
+        return (await conn.QueryAsync<string>("""
+            SELECT u.UserId FROM AppUser u
+            JOIN AppUserRole ur ON ur.UserId = u.UserId
+            WHERE u.IsActive = 1 AND ur.RoleId = @roleId
+            """, new { roleId })).ToList();
+    }
+
+    public async Task<IReadOnlyList<string>> ExistingUserIdsAsync(IEnumerable<string> userIds)
+    {
+        var ids = userIds.Where(u => !string.IsNullOrWhiteSpace(u)).Distinct().ToList();
+        if (ids.Count == 0) return [];
+        using var conn = db.CreateConnection();
+        return (await conn.QueryAsync<string>("SELECT UserId FROM AppUser WHERE UserId IN @ids", new { ids })).ToList();
     }
 
     public async Task<AppUserCredential?> GetCredentialAsync(string userId)

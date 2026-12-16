@@ -129,13 +129,14 @@ public class ProfileTests : IDisposable
     }
 
     [Fact]
-    public async Task UpdateProfile_UserDeletedAfterLogin_Returns404()
+    public async Task UpdateProfile_UserDeletedAfterLogin_Returns401()
     {
+        // The token outlives the user, but every request re-checks the user (JwtBearerSetup), so it is refused.
         var token = await LoginAsHelenAsync();
         await _factory.AppUsers.DeleteAsync(2);
 
         var res = await PutProfileAsync(new { userName = "Ghost" }, token);
 
-        Assert.Equal(HttpStatusCode.NotFound, res.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, res.StatusCode);
     }
 }

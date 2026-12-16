@@ -98,8 +98,16 @@ public class FakeAppUserRepository : IAppUserRepository
             return Task.FromResult(_rows.Any(r => string.Equals(r.User.UserId, userId, StringComparison.OrdinalIgnoreCase)));
     }
 
+    /// <summary>Simulates a concurrent create: the next CreateAsync throws like a unique-key violation.</summary>
+    public bool ThrowDuplicateOnNextCreate { get; set; }
+
     public Task<int> CreateAsync(AppUserRequest req, string passwordHash)
     {
+        if (ThrowDuplicateOnNextCreate)
+        {
+            ThrowDuplicateOnNextCreate = false;
+            throw new DuplicateKeyException(new InvalidOperationException("simulated 2627"));
+        }
         lock (_lock)
         {
             var user = new AppUser
@@ -154,6 +162,21 @@ public class FakeAppUserRepository : IAppUserRepository
     {
         lock (_lock)
             return Task.FromResult(_rows.RemoveAll(r => r.User.Pkid == pkid) > 0);
+    }
+
+    public Task<IReadOnlyList<string>> GetActiveUserIdsInRoleAsync(string roleId)
+    {
+        lock (_lock)
+            return Task.FromResult<IReadOnlyList<string>>(_rows
+                .Where(r => r.User.IsActive && r.User.RoleIds.Contains(roleId, StringComparer.OrdinalIgnoreCase))
+                .Select(r => r.User.UserId).ToList());
+    }
+
+    public Task<IReadOnlyList<string>> ExistingUserIdsAsync(IEnumerable<string> userIds)
+    {
+        lock (_lock)
+            return Task.FromResult<IReadOnlyList<string>>(_rows.Select(r => r.User.UserId)
+                .Where(u => userIds.Contains(u, StringComparer.OrdinalIgnoreCase)).ToList());
     }
 
     public Task<AppUserCredential?> GetCredentialAsync(string userId)

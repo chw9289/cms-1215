@@ -35,6 +35,8 @@ Where this file and that one differ, this file reflects the actual code.
 ## Patterns
 
 - No RowAudit infrastructure exists yet: skip audit logging and `RowAuditBadgeComponent`.
+- Delete → 409 when referenced: check the schema's FKs. A child FK with `ON DELETE CASCADE` (e.g. `Course` → `CourseGroup`) never raises 547, so test for referencing rows before the DELETE; catch 547 for the rest.
+- n-n ids from the request (`RoleIds`, `UserIds`): validate they exist (400 on the list field), so a typo is never a 547 / 500.
 - Delete confirm: `確定要刪除主代碼 <b>${pkid}</b>「${escapeHtml(name)}」？` (`@core/utils/html`).
 - API `datetime` arrives without a zone (stored UTC): append `'Z'` before formatting. Date-only values use
   `toIsoDate` / `parseIsoDate` from `@core/utils/date.util` (never `toISOString()`).
@@ -44,7 +46,7 @@ Where this file and that one differ, this file reflects the actual code.
 
 ## Auth
 
-- API: every endpoint requires a JWT (fallback policy); only `POST /api/auth/login` is `[AllowAnonymous]` (on the action, not the controller). The current user comes from the `userId` claim (`AccessTokenService.UserIdClaim`), never from the body — see `PUT /api/auth/profile`. Self-service errors the client must not treat as an expired session (e.g. a wrong current password in `POST /api/auth/change-password`) are 400, never 401 — any 401 signs the Angular app out. Password complexity lives in `PasswordPolicy` (API) and `isPasswordComplex` (Angular); keep them in step. Signing key: SysConfig `appConfig.symmetricSecurityKey` (>= 32 chars), read per request.
+- API: every endpoint requires a JWT (fallback policy); only `POST /api/auth/login` is `[AllowAnonymous]` (on the action, not the controller). The current user comes from the `userId` claim (`AccessTokenService.UserIdClaim`), never from the body — see `PUT /api/auth/profile`. Self-service errors the client must not treat as an expired session (e.g. a wrong current password in `POST /api/auth/change-password`) are 400, never 401 — any 401 signs the Angular app out. Password complexity lives in `PasswordPolicy` (API) and `isPasswordComplex` (Angular); keep them in step. Signing key: SysConfig `appConfig.symmetricSecurityKey` (>= 32 chars), read per request. Every request also re-reads the user (`JwtBearerSetup.RefreshFromDatabaseAsync`): deleted / inactive → 401, and role claims are the user's current roles, so role changes apply at once. At least one active user must keep the `Admin` role (409 otherwise), and the Admin role cannot be deleted.
 - API tests: `CmsApiFactory` signs requests in as Admin via `TestAuthHandler`; to call as other roles use `new CmsApiFactory { UseRealJwt = true }` with `factory.CreateClientAsAsync(userId, roles…)` (`Infrastructure/RealJwt.cs`).
 - Angular: new routes go inside `protectedRoutes` in `app.routes.ts` (guarded by `authGuard` + `menuGuard`); `authInterceptor` adds the bearer token to `environment.apiUrl` calls, so services need nothing extra.
 - Angular session: the login profile lives in sessionStorage (per tab); logout and any 401 clear all of sessionStorage.

@@ -238,13 +238,13 @@ public class ChangePasswordTests : IDisposable
     }
 
     [Fact]
-    public async Task ChangePassword_UserDeletedAfterLogin_Returns404()
+    public async Task ChangePassword_UserDeletedAfterLogin_Returns401()
     {
         var token = await LoginAsHelenAsync();
         await _factory.AppUsers.DeleteAsync(HelenPkid);
 
         var res = await PostAsync(Body(), token);
 
-        Assert.Equal(HttpStatusCode.NotFound, res.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, res.StatusCode);
     }
 }
