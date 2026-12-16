@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { ToastModule } from 'primeng/toast';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
@@ -15,7 +15,12 @@ export interface NavGroup {
   icon: string;
   expanded: boolean;
   items: NavItem[];
+  /** Shown only to users holding this role (from the token's role claims). Omit = everyone. */
+  requiredRole?: string;
 }
+
+/** Role whose holders see the 系統管理 Admin menu group. */
+export const ADMIN_ROLE = 'Admin';
 
 @Component({
   selector: 'app-root',
@@ -42,6 +47,7 @@ export class App {
       label: '系統管理 Admin',
       icon: 'pi pi-shield',
       expanded: true,
+      requiredRole: ADMIN_ROLE,
       items: [
         { label: '角色 AppRole', icon: 'pi pi-id-card', route: '/app-roles' },
         { label: '使用者 AppUser', icon: 'pi pi-user', route: '/app-users' },
@@ -59,6 +65,12 @@ export class App {
       ],
     },
   ]);
+
+  /** Menu groups the signed-in user may see (re-evaluated when the user changes). */
+  protected readonly visibleNavGroups = computed(() => {
+    this.auth.user(); // dependency: recompute on login / logout
+    return this.navGroups().filter((g) => !g.requiredRole || this.auth.hasRole(g.requiredRole));
+  });
 
   protected logout(): void {
     this.auth.logout();

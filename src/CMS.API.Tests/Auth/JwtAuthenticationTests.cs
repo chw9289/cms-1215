@@ -7,6 +7,9 @@ using System.Text;
 using CMS.API.Models;
 using CMS.API.Services;
 using CMS.API.Tests.Infrastructure;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
@@ -61,11 +64,26 @@ public class JwtAuthenticationTests : IDisposable
 
     // ---------- Every endpoint is protected ----------
 
+    private static bool IsAuthController(Endpoint e)
+        => e.Metadata.GetMetadata<ControllerActionDescriptor>()?.ControllerName == "Auth";
+
     [Fact]
-    public async Task EveryEndpointExceptLogin_WithoutToken_Returns401()
+    public void OnlyAuthControllerAllowsAnonymous()
+    {
+        var endpoints = _factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>().ToList();
+
+        Assert.Contains(endpoints, IsAuthController);
+        Assert.All(endpoints.Where(IsAuthController), e => Assert.NotNull(e.Metadata.GetMetadata<IAllowAnonymous>()));
+        Assert.All(endpoints.Where(e => !IsAuthController(e)), e =>
+            Assert.True(e.Metadata.GetMetadata<IAllowAnonymous>() is null, $"{e.DisplayName} allows anonymous access"));
+    }
+
+    [Fact]
+    public async Task EveryEndpointOutsideAuthController_WithoutToken_Returns401()
     {
         var endpoints = _factory.Services.GetRequiredService<EndpointDataSource>().Endpoints
             .OfType<RouteEndpoint>()
+            .Where(e => !IsAuthController(e))
             .SelectMany(e => (e.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? ["GET"])
                 .Select(method => (method, path: "/" + string.Join("/", e.RoutePattern.PathSegments
                     .Select(s => string.Concat(s.Parts.Select(p => p switch
@@ -74,7 +92,6 @@ public class JwtAuthenticationTests : IDisposable
                         Microsoft.AspNetCore.Routing.Patterns.RoutePatternParameterPart => "1",
                         _ => "",
                     })))))))
-            .Where(x => !x.path.Equals("/api/auth/login", StringComparison.OrdinalIgnoreCase))
             .ToList();
 
         Assert.True(endpoints.Count > 20, $"expected the controller endpoints to be discovered, got {endpoints.Count}");
@@ -107,9 +124,25 @@ public class JwtAuthenticationTests : IDisposable
         Assert.Contains("\"bearer\"", json);
     }
 
+    [Theory]
+    [InlineData("/api/auth/login")]
+    [InlineData("/api/Auth/login")] // routes are case-insensitive
+    public async Task Login_IsAnonymous(string url)
+    {
+        var res = await _client.PostAsJsonAsync(url, new { userId = "helen", password = Password });
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+    }
+
     [Fact]
-    public async Task Login_IsAnonymous()
-        => Assert.False(string.IsNullOrEmpty(await LoginAsync()));
+    public async Task Login_IgnoresAnInvalidBearerToken()
+    {
+        var req = new HttpRequestMessage(HttpMethod.Post, "/api/auth/login")
+        {
+            Content = JsonContent.Create(new { userId = "helen", password = Password }),
+        };
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", "expired-or-garbage");
+        Assert.Equal(HttpStatusCode.OK, (await _client.SendAsync(req)).StatusCode);
+    }
 
     // ---------- Valid token ----------
 

@@ -14,12 +14,53 @@ describe('App', () => {
   let logout: jasmine.Spy;
 
   beforeEach(async () => {
-    user = signal<AuthUser | null>(fakeAuthUser({ userId: 'helen', userName: 'Helen Lin' }));
+    user = signal<AuthUser | null>(fakeAuthUser({ userId: 'helen', userName: 'Helen Lin', roles: ['Admin'] }));
     logout = jasmine.createSpy('logout').and.callFake(() => user.set(null));
+    const hasRole = (role: string) => user()?.roles.some((r) => r.toLowerCase() === role.toLowerCase()) ?? false;
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [...provideTestingDefaults(), { provide: AuthService, useValue: { user, logout } }],
+      providers: [...provideTestingDefaults(), { provide: AuthService, useValue: { user, logout, hasRole } }],
     }).compileComponents();
+  });
+
+  describe('系統管理 Admin menu group', () => {
+    function render(roles: string[]): HTMLElement {
+      user.set(fakeAuthUser({ roles }));
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    it('shows for a user whose roles include Admin', () => {
+      const el = render(['Editor', 'Admin']);
+      expect(adminGroup(el)).toBeDefined();
+      expect(el.querySelector('a.nav-item[href="/app-users"]')).not.toBeNull();
+    });
+
+    it('is hidden for users without the Admin role, other groups stay', () => {
+      const el = render(['Editor', 'User']);
+      expect(adminGroup(el)).toBeUndefined();
+      expect(el.querySelector('a.nav-item[href="/app-roles"]')).toBeNull();
+      expect(el.querySelector('a.nav-item[href="/app-users"]')).toBeNull();
+      expect(el.querySelector('a.nav-item[href="/publish-statuses"]')).toBeNull();
+      expect(el.querySelector('a.nav-item[href="/featured-promo-items"]')).not.toBeNull();
+      expect(el.querySelector('a.nav-item[href="/courses"]')).not.toBeNull();
+    });
+
+    it('is hidden for a user with no roles', () => {
+      expect(adminGroup(render([]))).toBeUndefined();
+    });
+
+    it('follows the signed-in user when it changes', () => {
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      expect(adminGroup(el)).toBeDefined();
+
+      user.set(fakeAuthUser({ roles: ['User'] }));
+      fixture.detectChanges();
+      expect(adminGroup(el)).toBeUndefined();
+    });
   });
 
   it('hides the sidebar when signed out (login page renders alone)', () => {

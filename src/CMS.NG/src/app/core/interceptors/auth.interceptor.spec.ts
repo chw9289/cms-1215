@@ -5,8 +5,8 @@ import { Router, provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
 import { MessageService } from 'primeng/api';
 import { environment } from '@env/environment';
-import { AuthService, AuthUser } from '@core/services/auth.service';
-import { fakeAuthUser } from '@core/testing/auth-testing';
+import { AUTH_STORAGE_KEY, AuthService, AuthUser } from '@core/services/auth.service';
+import { fakeAuthUser, fakeLoginResponse } from '@core/testing/auth-testing';
 import { authInterceptor, isApiRequest } from './auth.interceptor';
 
 describe('authInterceptor', () => {
@@ -105,5 +105,50 @@ describe('authInterceptor', () => {
     expect(isApiRequest(api)).toBeTrue();
     expect(isApiRequest(`${api}x/evil`)).toBeFalse();
     expect(isApiRequest('https://example.com/api/x')).toBeFalse();
+  });
+});
+
+describe('authInterceptor with the real AuthService and session storage', () => {
+  const api = environment.apiUrl;
+  let http: HttpClient;
+  let ctrl: HttpTestingController;
+  let router: Router;
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(fakeLoginResponse()));
+    sessionStorage.setItem('course-list-filters', '{"keyword":"x"}');
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([authInterceptor])),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        MessageService,
+      ],
+    });
+    http = TestBed.inject(HttpClient);
+    ctrl = TestBed.inject(HttpTestingController);
+    router = TestBed.inject(Router);
+    spyOn(router, 'navigate').and.resolveTo(true);
+  });
+
+  afterEach(() => {
+    ctrl.verify();
+    sessionStorage.clear();
+  });
+
+  it('attaches the accessToken from session storage as a Bearer header', () => {
+    const { accessToken } = JSON.parse(sessionStorage.getItem(AUTH_STORAGE_KEY)!) as { accessToken: string };
+    http.get(`${api}/courses`).subscribe();
+    expect(ctrl.expectOne(`${api}/courses`).request.headers.get('Authorization')).toBe(`Bearer ${accessToken}`);
+  });
+
+  it('a 401 clears session storage and redirects to /login', () => {
+    http.get(`${api}/courses`).subscribe({ error: () => undefined });
+    ctrl.expectOne(`${api}/courses`).flush(null, { status: 401, statusText: 'Unauthorized' });
+
+    expect(sessionStorage.length).toBe(0);
+    expect(TestBed.inject(AuthService).user()).toBeNull();
+    expect(router.navigate).toHaveBeenCalledWith(['/login'], jasmine.objectContaining({ queryParams: jasmine.any(Object) }));
   });
 });

@@ -8,7 +8,9 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace CMS.API.Controllers;
 
+/// <summary>Anonymous: the only controller outside the global "authenticated user" fallback policy.</summary>
 [ApiController]
+[AllowAnonymous]
 [Route("api/auth")]
 public class AuthController(IAppUserRepository users, AccessTokenService tokens) : ControllerBase
 {
@@ -21,7 +23,6 @@ public class AuthController(IAppUserRepository users, AccessTokenService tokens)
     /// Any failure returns the same 401 so the caller cannot tell which check failed.
     /// </summary>
     [HttpPost("login")]
-    [AllowAnonymous]
     [ProducesResponseType<LoginResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<LoginResponse>> Login([FromBody] LoginRequest request)

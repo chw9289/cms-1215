@@ -3,7 +3,8 @@ import { authGuard, guestGuard } from '@core/guards/auth.guard';
 
 /** Everything behind the login. */
 const protectedRoutes: Routes = [
-  { path: '', pathMatch: 'full', redirectTo: 'app-roles' },
+  // Home = 首頁 上稿作業, visible to every role (the Admin menu group is hidden from non-admins).
+  { path: '', pathMatch: 'full', redirectTo: 'featured-promo-items' },
   {
     path: 'app-roles',
     children: [
@@ -171,7 +172,7 @@ const protectedRoutes: Routes = [
         (m) => m.FeaturedPromoItemList,
       ),
   },
-  { path: '**', redirectTo: 'app-roles' },
+  { path: '**', redirectTo: 'featured-promo-items' },
 ];
 
 export const routes: Routes = [

@@ -14,10 +14,13 @@ describe('AuthService', () => {
     return TestBed.inject(AuthService);
   }
 
-  beforeEach(() => localStorage.removeItem(AUTH_STORAGE_KEY));
+  beforeEach(() => {
+    sessionStorage.clear();
+    localStorage.removeItem(AUTH_STORAGE_KEY);
+  });
   afterEach(() => {
     ctrl?.verify();
-    localStorage.removeItem(AUTH_STORAGE_KEY);
+    sessionStorage.clear();
   });
 
   it('starts signed out with empty storage', () => {
@@ -43,7 +46,8 @@ describe('AuthService', () => {
     expect(auth.user()?.userName).toBe('Helen Lin');
     expect(auth.isAuthenticated()).toBeTrue();
     expect(auth.token()).toBe(res.accessToken);
-    expect(JSON.parse(localStorage.getItem(AUTH_STORAGE_KEY)!)).toEqual(res);
+    expect(JSON.parse(sessionStorage.getItem(AUTH_STORAGE_KEY)!)).toEqual(res);
+    expect(localStorage.getItem(AUTH_STORAGE_KEY)).toBeNull(); // session storage only
   });
 
   it('login() takes the expiry from the token exp claim', () => {
@@ -66,7 +70,7 @@ describe('AuthService', () => {
 
     expect((error as HttpErrorResponse).status).toBe(401);
     expect(auth.user()).toBeNull();
-    expect(localStorage.getItem(AUTH_STORAGE_KEY)).toBeNull();
+    expect(sessionStorage.getItem(AUTH_STORAGE_KEY)).toBeNull();
   });
 
   it('login() fails when the token cannot be decoded', () => {
@@ -80,32 +84,52 @@ describe('AuthService', () => {
   });
 
   it('restores a still-valid session from storage', () => {
-    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(fakeLoginResponse({ userId: 'jenny' })));
+    sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(fakeLoginResponse({ userId: 'jenny' })));
     const auth = create();
     expect(auth.user()?.userId).toBe('jenny');
     expect(auth.isAuthenticated()).toBeTrue();
   });
 
   it('discards an expired or corrupt stored session', () => {
-    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(fakeLoginResponse({ hours: -1 })));
+    sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(fakeLoginResponse({ hours: -1 })));
     expect(create().user()).toBeNull();
-    expect(localStorage.getItem(AUTH_STORAGE_KEY)).toBeNull();
+    expect(sessionStorage.getItem(AUTH_STORAGE_KEY)).toBeNull();
 
     TestBed.resetTestingModule();
-    localStorage.setItem(AUTH_STORAGE_KEY, '{not json');
+    sessionStorage.setItem(AUTH_STORAGE_KEY, '{not json');
     expect(create().user()).toBeNull();
   });
 
-  it('logout() clears the user and storage', () => {
-    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(fakeLoginResponse()));
+  it('logout() clears the user and all of session storage', () => {
+    sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(fakeLoginResponse()));
+    sessionStorage.setItem('course-list-filters', '{}');
     const auth = create();
     auth.logout();
     expect(auth.user()).toBeNull();
-    expect(localStorage.getItem(AUTH_STORAGE_KEY)).toBeNull();
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  it('isAuthenticated() turns false when the stored token is removed from session storage', () => {
+    sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(fakeLoginResponse()));
+    const auth = create();
+    expect(auth.isAuthenticated()).toBeTrue();
+    sessionStorage.clear();
+    expect(auth.isAuthenticated()).toBeFalse();
+    expect(auth.token()).toBeNull();
+  });
+
+  it('hasRole() reads the role claims, case-insensitively', () => {
+    sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(fakeLoginResponse({ roles: ['Admin', 'Editor'] })));
+    const auth = create();
+    expect(auth.hasRole('Admin')).toBeTrue();
+    expect(auth.hasRole('admin')).toBeTrue();
+    expect(auth.hasRole('User')).toBeFalse();
+    auth.logout();
+    expect(auth.hasRole('Admin')).toBeFalse();
   });
 
   it('isAuthenticated() / token() turn false once the token expires', () => {
-    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(fakeLoginResponse({ hours: 1 })));
+    sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(fakeLoginResponse({ hours: 1 })));
     const auth = create();
     const later = Date.now() + 2 * 3_600_000;
     expect(auth.isAuthenticated(later)).toBeFalse();

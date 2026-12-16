@@ -12,7 +12,7 @@
     </div>
 
     <nav class="nav">
-      @for (group of navGroups(); track group.label) {
+      @for (group of visibleNavGroups(); track group.label) {
         <button type="button" class="nav-group" (click)="toggleGroup(group)"
                 [attr.aria-expanded]="group.expanded" [title]="group.label">
           <i [class]="group.icon"></i>

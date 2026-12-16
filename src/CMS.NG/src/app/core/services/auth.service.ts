@@ -20,6 +20,7 @@ export interface AuthUser {
   accessToken: string;
 }
 
+/** sessionStorage key holding the LoginResponse (per browser tab; gone when the tab closes). */
 export const AUTH_STORAGE_KEY = 'cms-auth';
 export const LOGIN_URL = `${environment.apiUrl}/auth/login`;
 
@@ -36,22 +37,32 @@ export class AuthService {
       map((res) => {
         const user = toAuthUser(res);
         if (!user) throw new Error('Login response carried an unreadable access token');
-        localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(res));
+        sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(res));
         this._user.set(user);
         return user;
       }),
     );
   }
 
+  /** Signs out and clears all of sessionStorage (also the saved list filters of this tab). */
   logout(): void {
-    localStorage.removeItem(AUTH_STORAGE_KEY);
+    sessionStorage.clear();
     this._user.set(null);
   }
 
-  /** True while a user is signed in and the token has not expired. Pure: does not sign out. */
+  /** True when the signed-in user has `role` (case-insensitive, like SQL Server RoleIds). */
+  hasRole(role: string): boolean {
+    const wanted = role.toLowerCase();
+    return this._user()?.roles.some((r) => r.toLowerCase() === wanted) ?? false;
+  }
+
+  /**
+   * True while a token is stored in sessionStorage and has not expired. Pure: does not sign out.
+   * Checks storage too, so clearing sessionStorage elsewhere (another logout path, devtools) signs out.
+   */
   isAuthenticated(now = Date.now()): boolean {
     const user = this._user();
-    return !!user && user.expiresAt > now;
+    return !!user && user.expiresAt > now && sessionStorage.getItem(AUTH_STORAGE_KEY) !== null;
   }
 
   /** The bearer token to send, or null when signed out or expired. */
@@ -62,13 +73,13 @@ export class AuthService {
 
 function restoreUser(): AuthUser | null {
   try {
-    const raw = localStorage.getItem(AUTH_STORAGE_KEY);
+    const raw = sessionStorage.getItem(AUTH_STORAGE_KEY);
     const user = raw ? toAuthUser(JSON.parse(raw) as LoginResponse) : null;
     if (user && user.expiresAt > Date.now()) return user;
   } catch {
     // corrupt entry → treated as signed out
   }
-  localStorage.removeItem(AUTH_STORAGE_KEY);
+  sessionStorage.removeItem(AUTH_STORAGE_KEY);
   return null;
 }
 

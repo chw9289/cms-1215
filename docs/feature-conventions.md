@@ -37,9 +37,11 @@ Where this file and that one differ, this file reflects the actual code.
 
 ## Auth
 
-- API: every endpoint requires a JWT (fallback policy); only `POST /api/auth/login` is `[AllowAnonymous]`. Signing key: SysConfig `appConfig.symmetricSecurityKey` (>= 32 chars), read per request.
+- API: every endpoint requires a JWT (fallback policy); only `AuthController` is `[AllowAnonymous]`. Signing key: SysConfig `appConfig.symmetricSecurityKey` (>= 32 chars), read per request.
 - API tests: `CmsApiFactory` signs requests in via `TestAuthHandler`; use `new CmsApiFactory { UseRealJwt = true }` to exercise real tokens.
 - Angular: new routes go inside `protectedRoutes` in `app.routes.ts` (guarded by `authGuard`); `authInterceptor` adds the bearer token to `environment.apiUrl` calls, so services need nothing extra.
+- Angular session: the login profile lives in sessionStorage (per tab); logout and any 401 clear all of sessionStorage.
+- Sidebar: a `NavGroup` with `requiredRole` shows only to users holding that role claim (系統管理 Admin → `Admin`). This hides menus only; the API does not check roles yet.
 
 ## Tests
 

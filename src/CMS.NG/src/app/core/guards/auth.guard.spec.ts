@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree, provideRouter } from '@angular/router';
-import { AuthService } from '@core/services/auth.service';
+import { provideHttpClient } from '@angular/common/http';
+import { AUTH_STORAGE_KEY, AuthService } from '@core/services/auth.service';
+import { fakeLoginResponse } from '@core/testing/auth-testing';
 import { authGuard, guestGuard } from './auth.guard';
 
 describe('auth guards', () => {
@@ -34,5 +36,25 @@ describe('auth guards', () => {
     expect(runGuestGuard()).toBeTrue();
     auth.isAuthenticated.and.returnValue(true);
     expect(serialize(runGuestGuard())).toBe('/');
+  });
+});
+
+describe('authGuard with the real AuthService and session storage', () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideRouter([])] });
+  });
+  afterEach(() => sessionStorage.clear());
+
+  const run = (url: string) =>
+    TestBed.runInInjectionContext(() => authGuard({} as ActivatedRouteSnapshot, { url } as RouterStateSnapshot));
+
+  it('redirects to /login when session storage holds no token', () => {
+    expect(TestBed.inject(Router).serializeUrl(run('/courses') as UrlTree)).toBe('/login?returnUrl=%2Fcourses');
+  });
+
+  it('allows the route when session storage holds a valid token', () => {
+    sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(fakeLoginResponse()));
+    expect(run('/courses')).toBeTrue();
   });
 });
