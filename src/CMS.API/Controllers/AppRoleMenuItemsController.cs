@@ -40,7 +40,14 @@ public class AppRoleMenuItemsController(IAppRoleRepository roles, IMenuRepositor
         var unknown = wanted.Where(p => !known.Contains(p)).ToList();
         if (unknown.Count > 0) return Problem("menuItemPkids", MenuMessages.UnknownItems(unknown));
 
-        await menu.ReplaceGrantsAsync(role.RoleId, wanted);
+        try
+        {
+            await menu.ReplaceGrantsAsync(role.RoleId, wanted);
+        }
+        catch (ReferenceMissingException)
+        {
+            return Conflict(new { message = MenuMessages.ChangedMeanwhile }); // the role or an item was deleted meanwhile
+        }
         return NoContent();
     }
 

@@ -208,7 +208,7 @@ describe('MenuEditor', () => {
       saveDialog();
 
       expect(service.createItem).not.toHaveBeenCalled();
-      expect(el.querySelector('[data-testid="route-error"]')?.textContent).toContain('/ 開頭的單一路徑');
+      expect(el.querySelector('[data-testid="route-error"]')?.textContent).toContain('/ 開頭的單一小寫路徑');
     });
 
     it('a missing route shows 請輸入路徑', () => {

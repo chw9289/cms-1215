@@ -19,8 +19,15 @@ public class MenuItemsController(IMenuRepository repo) : ControllerBase
         Normalize(request);
         if (await CheckAsync(request, exceptPkid: null) is { } problem) return problem;
 
-        var pkid = await repo.CreateItemAsync(request);
-        return Created($"/api/menu-items/{pkid}", await repo.GetItemAsync(pkid));
+        try
+        {
+            var pkid = await repo.CreateItemAsync(request);
+            return Created($"/api/menu-items/{pkid}", await repo.GetItemAsync(pkid));
+        }
+        catch (Exception ex) when (Concurrent(ex, request) is { } result)
+        {
+            return result;
+        }
     }
 
     /// <summary>Updates an item; moved to another group, it goes last there. 404 missing; 400; 409 route taken.</summary>
@@ -31,7 +38,29 @@ public class MenuItemsController(IMenuRepository repo) : ControllerBase
         if (await repo.GetItemAsync(id) is null) return NotFound();
         if (await CheckAsync(request, exceptPkid: id) is { } problem) return problem;
 
-        return await repo.UpdateItemAsync(id, request) ? NoContent() : NotFound();
+        try
+        {
+            return await repo.UpdateItemAsync(id, request) ? NoContent() : NotFound();
+        }
+        catch (Exception ex) when (Concurrent(ex, request) is { } result)
+        {
+            return result;
+        }
+    }
+
+    /// <summary>Another Admin took the route, or deleted the group, between the checks and the write.</summary>
+    private ActionResult? Concurrent(Exception ex, MenuItemRequest request)
+    {
+        switch (ex)
+        {
+            case DuplicateKeyException:
+                return Conflict(new { message = MenuMessages.RouteExists(request.Route) });
+            case ReferenceMissingException:
+                ModelState.AddModelError(nameof(MenuItemRequest.MenuGroupPkid), MenuMessages.GroupNotFound);
+                return ValidationProblem(ModelState);
+            default:
+                return null;
+        }
     }
 
     /// <summary>Deletes an item together with its menu grants.</summary>

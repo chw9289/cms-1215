@@ -42,4 +42,4 @@ export interface MenuItemRequest {
 }
 
 /** Same rule as the API (MenuMessages.RoutePattern): a leading slash and one segment of letters, digits, '-' or '_'. */
-export const ROUTE_PATTERN = /^\/[A-Za-z0-9_-]+$/;
+export const ROUTE_PATTERN = /^\/[a-z0-9_-]+$/;

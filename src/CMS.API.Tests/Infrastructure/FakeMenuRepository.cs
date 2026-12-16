@@ -173,8 +173,22 @@ public class FakeMenuRepository : IMenuRepository
         }
     }
 
+    /// <summary>
+    /// Simulates another Admin's change landing between the controller's checks and the write: the next
+    /// create/update item, group delete or grant replace throws this (as the real repository translates SQL errors).
+    /// </summary>
+    public Exception? FailNextWrite { get; set; }
+
+    private void ThrowIfFailing()
+    {
+        if (FailNextWrite is not { } ex) return;
+        FailNextWrite = null;
+        throw ex;
+    }
+
     public Task<bool> DeleteGroupAsync(int pkid)
     {
+        ThrowIfFailing();
         lock (_lock)
         {
             // Mirrors FK_MenuItem_MenuGroup (no cascade).
@@ -198,12 +212,14 @@ public class FakeMenuRepository : IMenuRepository
 
     public Task<int> CreateItemAsync(MenuItemRequest r)
     {
+        ThrowIfFailing();
         lock (_lock)
             return Task.FromResult(AddItem(r.MenuGroupPkid, r.LabelZh, r.LabelEn, r.Route, r.Icon, NextItemOrder(r.MenuGroupPkid), r.IsActive));
     }
 
     public Task<bool> UpdateItemAsync(int pkid, MenuItemRequest r)
     {
+        ThrowIfFailing();
         lock (_lock)
         {
             var i = _items.SingleOrDefault(i => i.Pkid == pkid);
@@ -242,6 +258,7 @@ public class FakeMenuRepository : IMenuRepository
 
     public Task ReplaceGrantsAsync(string roleId, IReadOnlyCollection<int> itemPkids)
     {
+        ThrowIfFailing();
         lock (_lock)
         {
             _grants.RemoveAll(g => string.Equals(g.RoleId, roleId, StringComparison.OrdinalIgnoreCase));

@@ -56,7 +56,14 @@ public class MenuGroupsController(IMenuRepository repo) : ControllerBase
         if (group is null) return NotFound();
         if (group.Items.Count > 0)
             return Conflict(new { message = MenuMessages.GroupNotEmpty(group.LabelZh, group.Items.Count) });
-        return await repo.DeleteGroupAsync(id) ? NoContent() : NotFound();
+        try
+        {
+            return await repo.DeleteGroupAsync(id) ? NoContent() : NotFound();
+        }
+        catch (ReferenceMissingException)
+        {
+            return Conflict(new { message = MenuMessages.ChangedMeanwhile }); // an item was added meanwhile
+        }
     }
 
     /// <summary>

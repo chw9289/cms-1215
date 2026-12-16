@@ -6,6 +6,7 @@ import { Confirmation, ConfirmationService, MessageService } from 'primeng/api';
 import { AuthService } from '@core/services/auth.service';
 import { LookupService } from '@core/services/lookup.service';
 import { clickPButton, provideTestingDefaults } from '@core/testing/test-providers';
+import { MenuService } from '@core/services/menu.service';
 import { AppUser } from '../app-user.model';
 import { AppUserService } from '../app-user.service';
 import { AppUserForm } from './app-user-form';
@@ -21,6 +22,7 @@ describe('AppUserForm', () => {
   ];
 
   let fixture: ComponentFixture<AppUserForm>;
+  let menu: jasmine.SpyObj<MenuService>;
   let component: AppUserForm;
   let el: HTMLElement;
   let service: jasmine.SpyObj<AppUserService>;
@@ -58,6 +60,7 @@ describe('AppUserForm', () => {
   }
 
   beforeEach(async () => {
+    menu = jasmine.createSpyObj<MenuService>('MenuService', ['reload']);
     service = jasmine.createSpyObj<AppUserService>('AppUserService', ['getById', 'create', 'update', 'resetPassword']);
     service.getById.and.returnValue(of(existing));
     service.create.and.callFake((r) =>
@@ -77,6 +80,7 @@ describe('AppUserForm', () => {
       imports: [AppUserForm],
       providers: [
         ...provideTestingDefaults(),
+        { provide: MenuService, useValue: menu },
         { provide: AppUserService, useValue: service },
         { provide: LookupService, useValue: lookups },
         { provide: AuthService, useValue: auth },
@@ -266,6 +270,8 @@ describe('AppUserForm', () => {
       });
       expect(service.create).not.toHaveBeenCalled();
       expect(router.navigate).toHaveBeenCalledWith(['/app-users', 3]);
+      // the save may have changed the signed-in user's own roles: the menu (and roles) reload first
+      expect(menu.reload).toHaveBeenCalledBefore(router.navigate as jasmine.Spy);
     });
 
     it('cancel returns to the detail page', () => {

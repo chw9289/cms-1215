@@ -73,7 +73,9 @@ public class MenuRepository(IDbConnectionFactory db) : IMenuRepository
     public async Task<bool> DeleteGroupAsync(int pkid)
     {
         using var conn = db.CreateConnection();
-        return await conn.ExecuteAsync("DELETE FROM MenuGroup WHERE pkid = @pkid", new { pkid }) > 0;
+        // FK_MenuItem_MenuGroup has no cascade: an item added since the controller's check raises 547.
+        return await SqlErrors.TranslateAsync(
+            async () => await conn.ExecuteAsync("DELETE FROM MenuGroup WHERE pkid = @pkid", new { pkid }) > 0);
     }
 
     // ---------- Menu items ----------
@@ -96,26 +98,27 @@ public class MenuRepository(IDbConnectionFactory db) : IMenuRepository
     public async Task<int> CreateItemAsync(MenuItemRequest request)
     {
         using var conn = db.CreateConnection();
-        return await conn.ExecuteScalarAsync<int>("""
+        // IX_MenuItem_Route / FK_MenuItem_MenuGroup: a route taken or a group deleted since the controller's checks.
+        return await SqlErrors.TranslateAsync(() => conn.ExecuteScalarAsync<int>("""
             INSERT INTO MenuItem (MenuGroup_pkid, LabelZh, LabelEn, Route, Icon, DisplayOrder, IsActive)
             VALUES (@MenuGroupPkid, @LabelZh, @LabelEn, @Route, @Icon,
                     (SELECT ISNULL(MAX(DisplayOrder), 0) + 1 FROM MenuItem WHERE MenuGroup_pkid = @MenuGroupPkid),
                     @IsActive);
             SELECT CAST(SCOPE_IDENTITY() AS int);
-            """, request);
+            """, request));
     }
 
     public async Task<bool> UpdateItemAsync(int pkid, MenuItemRequest request)
     {
         using var conn = db.CreateConnection();
-        return await conn.ExecuteAsync("""
+        return await SqlErrors.TranslateAsync(async () => await conn.ExecuteAsync("""
             UPDATE MenuItem SET
                 DisplayOrder = CASE WHEN MenuGroup_pkid = @MenuGroupPkid THEN DisplayOrder
                     ELSE (SELECT ISNULL(MAX(o.DisplayOrder), 0) + 1 FROM MenuItem o WHERE o.MenuGroup_pkid = @MenuGroupPkid) END,
                 MenuGroup_pkid = @MenuGroupPkid, LabelZh = @LabelZh, LabelEn = @LabelEn, Route = @Route,
                 Icon = @Icon, IsActive = @IsActive
             WHERE pkid = @pkid
-            """, new { pkid, request.MenuGroupPkid, request.LabelZh, request.LabelEn, request.Route, request.Icon, request.IsActive }) > 0;
+            """, new { pkid, request.MenuGroupPkid, request.LabelZh, request.LabelEn, request.Route, request.Icon, request.IsActive }) > 0);
     }
 
     public async Task<bool> DeleteItemAsync(int pkid)
@@ -132,11 +135,15 @@ public class MenuRepository(IDbConnectionFactory db) : IMenuRepository
         using var conn = db.CreateConnection();
         conn.Open();
         using var tx = conn.BeginTransaction();
-        await conn.ExecuteAsync("DELETE FROM AppRoleMenuItem WHERE RoleId = @roleId", new { roleId }, tx);
-        if (itemPkids.Count > 0)
-            await conn.ExecuteAsync(
-                "INSERT INTO AppRoleMenuItem (RoleId, MenuItem_pkid) VALUES (@roleId, @pkid)",
-                itemPkids.Select(pkid => new { roleId, pkid }), tx);
+        // FKs to AppRole / MenuItem: the role or an item deleted since the controller's checks rolls this back.
+        await SqlErrors.TranslateAsync(async () =>
+        {
+            await conn.ExecuteAsync("DELETE FROM AppRoleMenuItem WHERE RoleId = @roleId", new { roleId }, tx);
+            if (itemPkids.Count > 0)
+                await conn.ExecuteAsync(
+                    "INSERT INTO AppRoleMenuItem (RoleId, MenuItem_pkid) VALUES (@roleId, @pkid)",
+                    itemPkids.Select(pkid => new { roleId, pkid }), tx);
+        });
         tx.Commit();
     }
 

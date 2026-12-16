@@ -193,6 +193,7 @@ public class MenuEditorTests : IDisposable
     [InlineData("/")]
     [InlineData("/課程")]
     [InlineData("/a b")]
+    [InlineData("/Courses")]   // Angular matches routes case-sensitively; every page path is lowercase
     public async Task CreateItem_BadRouteFormat_Returns400(string route)
     {
         await AssertFieldErrorAsync(
@@ -202,7 +203,7 @@ public class MenuEditorTests : IDisposable
 
     [Theory]
     [InlineData("/x")]
-    [InlineData("/Sales_Reports-2")]
+    [InlineData("/sales_reports-2")]
     public async Task CreateItem_GoodRouteFormats_Accepted(string route)
     {
         var res = await _client.PostAsJsonAsync(Items, Item(FakeMenuRepository.CourseGroup, route: route));
@@ -221,7 +222,6 @@ public class MenuEditorTests : IDisposable
 
     [Theory]
     [InlineData("/courses")]
-    [InlineData("/COURSES")]
     public async Task CreateItem_RouteTaken_Returns409(string route)
     {
         var res = await _client.PostAsJsonAsync(Items, Item(FakeMenuRepository.HomeGroup, route: route));
@@ -270,7 +270,7 @@ public class MenuEditorTests : IDisposable
     {
         var pkid = Menu.ItemPkid("/partners");
 
-        var res = await _client.PutAsJsonAsync($"{Items}/{pkid}", Item(FakeMenuRepository.CourseGroup, route: "/Partners"));
+        var res = await _client.PutAsJsonAsync($"{Items}/{pkid}", Item(FakeMenuRepository.CourseGroup, route: " /partners "));
 
         Assert.Equal(HttpStatusCode.NoContent, res.StatusCode);
     }

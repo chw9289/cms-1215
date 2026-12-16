@@ -37,6 +37,8 @@ Where this file and that one differ, this file reflects the actual code.
 - No RowAudit infrastructure exists yet: skip audit logging and `RowAuditBadgeComponent`.
 - Delete → 409 when referenced: check the schema's FKs. A child FK with `ON DELETE CASCADE` (e.g. `Course` → `CourseGroup`) never raises 547, so test for referencing rows before the DELETE; catch 547 for the rest.
 - n-n ids from the request (`RoleIds`, `UserIds`): validate they exist (400 on the list field), so a typo is never a 547 / 500.
+- Check-then-write races: the controller's checks give the friendly 400 / 409, but another user can change data before the write. Wrap writes that hit a unique key or FK in `SqlErrors.TranslateAsync` (→ `DuplicateKeyException` / `ReferenceMissingException`) and map those to the same 409 / 400.
+- Lists that re-query on filter changes keep the `Subscription` and unsubscribe it before the next query, so a slow older answer never replaces a newer one.
 - Delete confirm: `確定要刪除主代碼 <b>${pkid}</b>「${escapeHtml(name)}」？` (`@core/utils/html`).
 - API `datetime` arrives without a zone (stored UTC): append `'Z'` before formatting. Date-only values use
   `toIsoDate` / `parseIsoDate` from `@core/utils/date.util` (never `toISOString()`).

@@ -76,9 +76,9 @@ describe('MenuGroupService', () => {
     expectCall('PUT', `${groups}/3/item-order`, [7, 5, 6]);
   });
 
-  it('ROUTE_PATTERN accepts one segment with a leading slash only', () => {
-    for (const ok of ['/x', '/courses', '/Sales_Reports-2']) expect(ROUTE_PATTERN.test(ok)).withContext(ok).toBeTrue();
-    for (const bad of ['courses', '/', '/a/b', '/a?b=1', '/課程', '/a b'])
+  it('ROUTE_PATTERN accepts one lowercase segment with a leading slash only (Angular routes are lowercase)', () => {
+    for (const ok of ['/x', '/courses', '/sales_reports-2']) expect(ROUTE_PATTERN.test(ok)).withContext(ok).toBeTrue();
+    for (const bad of ['/Courses', 'courses', '/', '/a/b', '/a?b=1', '/課程', '/a b'])
       expect(ROUTE_PATTERN.test(bad)).withContext(bad).toBeFalse();
   });
 });

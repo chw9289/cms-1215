@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { Confirmation, ConfirmationService } from 'primeng/api';
 import { Table } from 'primeng/table';
 import { LookupService } from '@core/services/lookup.service';
@@ -152,6 +152,26 @@ describe('AppUserList', () => {
 
     expect(service.query).toHaveBeenCalledOnceWith(emptyQuery);
     expect(JSON.parse(sessionStorage.getItem(FILTERS_KEY)!)).toEqual(emptyQuery);
+  });
+
+  it('a slower answer to an older search never replaces the newer one', async () => {
+    sessionStorage.setItem(FILTERS_KEY, JSON.stringify({ ...emptyQuery, roleId: 'Editor' }));
+    await create();
+    const replies: Subject<AppUser[]>[] = [];
+    service.query.and.callFake(() => {
+      const reply = new Subject<AppUser[]>();
+      replies.push(reply);
+      return reply;
+    });
+
+    fixture.componentInstance['search'](); // #1: role = Editor (slow)
+    await openDrawer();
+    clickPButton(document.body, 'clear-btn'); // #2: no filters (fast)
+    replies[1].next(users);
+    replies[0].next([users[0]]);
+    fixture.detectChanges();
+
+    expect(rows().length).toBe(users.length);
   });
 
   it('persists sort and page changes', async () => {

@@ -95,7 +95,7 @@
         <small class="hint">/ 開頭的單一路徑，也涵蓋其下的頁面（例如 /courses/5/edit）</small>
         @if (isInvalid('route')) {
           <small class="error" data-testid="route-error">
-            {{ form.controls.route.hasError('routeFormat') ? '路徑須為 / 開頭的單一路徑，例如 /courses' : '請輸入路徑' }}
+            {{ form.controls.route.hasError('routeFormat') ? '路徑須為 / 開頭的單一小寫路徑（a-z、0-9、- 或 _），例如 /courses' : '請輸入路徑' }}
           </small>
         }
       </div>

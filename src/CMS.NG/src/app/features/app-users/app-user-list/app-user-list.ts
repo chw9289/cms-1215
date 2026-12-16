@@ -2,7 +2,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { catchError, of } from 'rxjs';
+import { catchError, of, Subscription } from 'rxjs';
 import { ConfirmationService, MessageService, SortEvent } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
@@ -121,13 +121,16 @@ export class AppUserList implements OnInit {
     this.search();
   }
 
+  private pending?: Subscription;
+
   private load(closeDrawer: boolean): void {
     const query = toQuery(this.filters);
     sessionState.set(FILTERS_KEY, query);
     this.appliedFilters.set(query);
     this.loading.set(true);
 
-    this.service.query(query).subscribe({
+    this.pending?.unsubscribe(); // a slower answer to an older search must not replace this one
+    this.pending = this.service.query(query).subscribe({
       next: (users) => {
         this.users.set(users);
         this.loading.set(false);

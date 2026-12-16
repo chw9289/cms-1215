@@ -8,6 +8,7 @@ import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { MultiSelectModule } from 'primeng/multiselect';
 import { AppUserLookup, LookupService, appUserLabel } from '@core/services/lookup.service';
+import { MenuService } from '@core/services/menu.service';
 import { AppRoleRequest, DEFAULT_PERMISSION_LEVEL } from '../app-role.model';
 import { AppRoleService } from '../app-role.service';
 
@@ -23,6 +24,7 @@ export class AppRoleForm implements OnInit {
   private readonly lookups = inject(LookupService);
   private readonly router = inject(Router);
   private readonly messages = inject(MessageService);
+  private readonly menu = inject(MenuService);
 
   /** Route param `:id` (pkid) — absent on /app-roles/new. */
   readonly id = input<string>();
@@ -94,6 +96,9 @@ export class AppRoleForm implements OnInit {
     const done = (pkid: number) => {
       this.saving.set(false);
       this.messages.add({ severity: 'success', summary: '已儲存', detail: request.roleId });
+      // The save may have changed the signed-in user's own roles: reload the menu (it brings the current roles)
+      // before navigating, so the sidebar and page guard follow at once.
+      this.menu.reload();
       this.router.navigate(['/app-roles', pkid]);
     };
     const failed = () => this.saving.set(false);
