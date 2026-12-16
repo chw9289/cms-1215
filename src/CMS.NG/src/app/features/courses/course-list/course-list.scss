@@ -7,3 +7,13 @@
 
 .nowrap { white-space: nowrap; }
 .col-right { text-align: right; }
+
+/* In-place editing */
+td.editable { cursor: cell; user-select: none; }
+td.editable:hover { background: color-mix(in srgb, var(--p-primary-color) 6%, transparent); }
+td.editing { cursor: default; user-select: auto; padding: 0.25rem 0.5rem; }
+td.saving { opacity: 0.6; }
+.cell-editor { display: flex; flex-direction: column; gap: 0.25rem; min-width: 7rem; }
+.cell-editor input[pInputText] { width: 100%; }
+.cell-editor p-datepicker { min-width: 9rem; }
+.cell-error { color: var(--p-red-500, #ef4444); font-size: 0.75rem; white-space: normal; text-align: left; }

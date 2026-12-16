@@ -1,10 +1,11 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, Injector, OnInit, afterNextRender, computed, inject, signal } from '@angular/core';
 import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Observable, catchError, forkJoin, of } from 'rxjs';
+import { Observable, catchError, forkJoin, of, switchMap } from 'rxjs';
 import { ConfirmationService, MessageService, SortEvent } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
+import { CheckboxModule } from 'primeng/checkbox';
 import { DatePickerModule } from 'primeng/datepicker';
 import { DrawerModule } from 'primeng/drawer';
 import { InputTextModule } from 'primeng/inputtext';
@@ -17,6 +18,7 @@ import { escapeHtml } from '@core/utils/html';
 import { sessionState } from '@core/utils/session-state';
 import { Course, CourseQuery } from '../course.model';
 import { CourseService } from '../course.service';
+import { Draft, INLINE_FIELDS, InlineField, fromDraft, toDraft, toRequest, validateDraft } from './course-inline-edit';
 
 export const FILTERS_KEY = 'course-list-filters';
 export const SORT_KEY = 'course-list-sort';
@@ -48,6 +50,19 @@ const emptyFilters = (): FilterModel => ({
   scheduleOnFrom: null, scheduleOnTo: null, scheduleOffFrom: null, scheduleOffTo: null,
 });
 
+/** The one cell currently in edit mode. */
+interface CellEdit {
+  pkid: number;
+  field: InlineField;
+  /** Editor value, bound with ngModel. */
+  draft: Draft;
+  /** Validation message; while set the cell stays in edit mode. */
+  error: string | null;
+}
+
+/** Focusable element inside a cell editor (p-select's combobox span, or an <input>). */
+const EDITOR_FOCUS = '[role="combobox"], input:not([type="hidden"])';
+
 /** Options for the tri-state bool filter; clearing the select (null) means 全部. */
 export const BOOL_OPTIONS = [
   { label: '是', value: true },
@@ -57,7 +72,7 @@ export const BOOL_OPTIONS = [
 @Component({
   selector: 'app-course-list',
   imports: [
-    DecimalPipe, NgTemplateOutlet, FormsModule, RouterLink, ButtonModule, DatePickerModule, DrawerModule,
+    DecimalPipe, NgTemplateOutlet, FormsModule, RouterLink, ButtonModule, CheckboxModule, DatePickerModule, DrawerModule,
     InputTextModule, SelectModule, TableModule, TooltipModule,
   ],
   templateUrl: './course-list.html',
@@ -70,11 +85,18 @@ export class CourseList implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly confirm = inject(ConfirmationService);
   private readonly messages = inject(MessageService);
+  private readonly injector = inject(Injector);
 
   protected readonly courses = signal<Course[]>([]);
   protected readonly loading = signal(false);
   protected readonly filterVisible = signal(false);
   protected readonly boolOptions = BOOL_OPTIONS;
+  protected readonly fields = INLINE_FIELDS;
+
+  /** In-place cell editing (double-click a cell; saved on blur). */
+  protected readonly editing = signal<CellEdit | null>(null);
+  /** Rows with a save in flight — not editable until it finishes, so saves never overlap. */
+  protected readonly savingRows = signal<ReadonlySet<number>>(new Set());
 
   protected readonly partners = signal<PartnerLookup[]>([]);
   protected readonly courseGroups = signal<CourseGroupLookup[]>([]);
@@ -153,6 +175,7 @@ export class CourseList implements OnInit {
 
     this.service.query(query).subscribe({
       next: (courses) => {
+        this.editing.set(null);
         this.courses.set(courses);
         this.loading.set(false);
         if (closeDrawer) this.filterVisible.set(false);
@@ -184,6 +207,100 @@ export class CourseList implements OnInit {
 
   protected edit(c: Course): void {
     this.router.navigate(['/courses', c.pkid, 'edit']);
+  }
+
+  protected isEditing(c: Course, field: InlineField): boolean {
+    const e = this.editing();
+    return e !== null && e.pkid === c.pkid && e.field === field;
+  }
+
+  /** Double-click handler. Ignored while another cell holds an invalid value or this row is saving. */
+  protected startEdit(c: Course, field: InlineField, event?: Event): void {
+    const current = this.editing();
+    if (current?.pkid === c.pkid && current.field === field) return;
+    if (current?.error || this.savingRows().has(c.pkid)) return;
+    this.editing.set({ pkid: c.pkid, field, draft: toDraft(field, c), error: null });
+
+    const cell = event?.currentTarget as HTMLElement | undefined;
+    if (cell) {
+      afterNextRender(() => cell.querySelector<HTMLElement>(EDITOR_FOCUS)?.focus(), { injector: this.injector });
+    }
+  }
+
+  /** Escape: leave edit mode without saving. */
+  protected cancelEdit(): void {
+    this.editing.set(null);
+  }
+
+  /** Blur of an editor with a popup: wait while the popup is open (e.g. picking a date). */
+  protected onOverlayBlur(overlayVisible: boolean | null | undefined): void {
+    if (!overlayVisible) this.commitEdit();
+  }
+
+  /** Popup closed: save unless focus returned to the editor (its own blur will save then). */
+  protected onOverlayHide(editor: HTMLElement): void {
+    if (!editor.contains(document.activeElement)) this.commitEdit();
+  }
+
+  /**
+   * Blur: validate, then save through the existing update endpoint. The row shows the new value at once;
+   * on failure it reverts (the error toast comes from httpErrorInterceptor).
+   */
+  protected commitEdit(): void {
+    const e = this.editing();
+    if (!e) return;
+    const row = this.courses().find((c) => c.pkid === e.pkid);
+    if (!row) {
+      this.editing.set(null);
+      return;
+    }
+
+    const error = validateDraft(e.field, e.draft, row);
+    if (error) {
+      this.editing.set({ ...e, error });
+      return;
+    }
+    this.editing.set(null);
+
+    const value = fromDraft(e.field, e.draft);
+    if (value === row[e.field]) return; // unchanged — no request
+
+    const updated: Course = { ...row, [e.field]: value };
+    if (e.field === 'publishStatusPkid') {
+      updated.publishStatus = this.publishStatuses().find((s) => s.pkid === value) ?? row.publishStatus;
+    }
+    this.replaceRow(updated);
+    this.setSaving(row.pkid, true);
+
+    // PUT replaces every column and the N-N links, which list rows do not carry: merge into the full record.
+    this.service
+      .getById(row.pkid)
+      .pipe(switchMap((full) => this.service.update(toRequest({ ...full, [e.field]: value }))))
+      .subscribe({
+        next: () => {
+          this.setSaving(row.pkid, false);
+          this.messages.add({
+            severity: 'success', summary: '已儲存', detail: `${row.courseId} ${INLINE_FIELDS[e.field].label}`, life: 2000,
+          });
+        },
+        error: () => {
+          this.setSaving(row.pkid, false);
+          this.replaceRow(row);
+        },
+      });
+  }
+
+  private replaceRow(row: Course): void {
+    this.courses.update((list) => list.map((c) => (c.pkid === row.pkid ? row : c)));
+  }
+
+  private setSaving(pkid: number, saving: boolean): void {
+    this.savingRows.update((set) => {
+      const next = new Set(set);
+      if (saving) next.add(pkid);
+      else next.delete(pkid);
+      return next;
+    });
   }
 
   protected remove(c: Course): void {

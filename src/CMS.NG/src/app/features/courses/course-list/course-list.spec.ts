@@ -25,6 +25,12 @@ describe('CourseList', () => {
     }),
   ];
 
+  /** What getById returns: the list row plus the long text / N-N the list query leaves out. */
+  const full = (pkid: number): Course => ({
+    ...courses.find((c) => c.pkid === pkid)!,
+    material: '完整教材', outline: '完整大綱', certificationPkids: [1], jobCategoryPkids: [2, 1],
+  });
+
   let fixture: ComponentFixture<CourseList>;
   let el: HTMLElement;
   let service: jasmine.SpyObj<CourseService>;
@@ -52,9 +58,11 @@ describe('CourseList', () => {
 
   beforeEach(async () => {
     sessionStorage.clear();
-    service = jasmine.createSpyObj<CourseService>('CourseService', ['query', 'delete']);
+    service = jasmine.createSpyObj<CourseService>('CourseService', ['query', 'delete', 'getById', 'update']);
     service.query.and.returnValue(of(courses));
     service.delete.and.returnValue(of(undefined));
+    service.getById.and.callFake((pkid: number) => of(full(pkid)));
+    service.update.and.returnValue(of(undefined));
     lookups = jasmine.createSpyObj<LookupService>('LookupService', ['partners', 'courseGroups', 'publishStatuses']);
     lookups.partners.and.returnValue(of([{ pkid: 1, name: 'Microsoft' }, { pkid: 2, name: 'Cisco' }]));
     lookups.courseGroups.and.returnValue(of([{ pkid: 5, description: '雲端運算 Cloud' }]));
@@ -105,7 +113,9 @@ describe('CourseList', () => {
         rows()[row].querySelector<HTMLAnchorElement>(`[data-testid="${id}"]`)?.getAttribute('href');
       expect(link(0, 'partner-link')).toBe('/partners/1');
       expect(link(0, 'course-group-link')).toBe('/course-groups/5');
-      expect(link(0, 'publish-status-link')).toBe('/publish-statuses/2');
+      // 上架狀態 is edited in place (double-click), so it is plain text rather than a link.
+      expect(link(0, 'publish-status-link')).toBeUndefined();
+      expect(rows()[0].querySelector('[data-testid="publish-status-label"]')?.textContent).toBe('已發布');
       expect(link(1, 'course-group-link')).toBeUndefined();
       expect(rows()[1].textContent).toContain('—');
     });
@@ -261,6 +271,295 @@ describe('CourseList', () => {
       clickPButton(el, 'delete-btn', 0);
 
       expect(service.delete).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('in-place editing', () => {
+    const EDITABLE = [
+      'displayOrder', 'courseId', 'prodCourseId', 'title', 'publishStatusPkid',
+      'scheduleOn', 'scheduleOff', 'hour', 'listPrice', 'learningCredit', 'canRepeat',
+    ];
+    const READ_ONLY = ['pkid', 'partnerPkid', 'courseGroupPkid'];
+
+    const cell = (field: string, row = 0) =>
+      rows()[row].querySelector<HTMLTableCellElement>(`td[data-field="${field}"]`)!;
+    const editor = (field: string, row = 0) => cell(field, row).querySelector('[data-testid="cell-editor"]');
+    const input = (field: string, row = 0) => cell(field, row).querySelector<HTMLInputElement>('input')!;
+    const error = (field: string, row = 0) => cell(field, row).querySelector('[data-testid="cell-error"]')?.textContent;
+    const comp = () => fixture.componentInstance as unknown as {
+      editing: () => { draft: unknown } | null;
+      commitEdit: () => void;
+      cancelEdit: () => void;
+      onOverlayBlur: (visible: boolean) => void;
+    };
+
+    async function dblclick(field: string, row = 0): Promise<void> {
+      cell(field, row).dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    /** Types into the cell's <input> and blurs it. */
+    async function typeAndBlur(field: string, value: string, row = 0): Promise<void> {
+      const box = input(field, row);
+      box.value = value;
+      box.dispatchEvent(new Event('input'));
+      box.dispatchEvent(new Event('blur'));
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    /** Sets the editor's value directly (datepicker / select) and commits as a blur would. */
+    async function setDraftAndCommit(draft: unknown): Promise<void> {
+      comp().editing()!.draft = draft;
+      comp().commitEdit();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    beforeEach(async () => {
+      spyOn(router, 'navigate').and.resolveTo(true);
+      await create();
+    });
+
+    it('enters edit mode on double-click, not on single click', async () => {
+      cell('title').click();
+      fixture.detectChanges();
+      expect(editor('title')).toBeNull();
+
+      await dblclick('title');
+      expect(editor('title')).not.toBeNull();
+      expect(input('title').value).toBe('Azure 雲端基礎');
+    });
+
+    it('every column except 主代碼 / 原廠 / 課程群組 opens an editor', async () => {
+      for (const field of EDITABLE) {
+        await dblclick(field);
+        expect(editor(field)).withContext(field).not.toBeNull();
+        comp().cancelEdit();
+        fixture.detectChanges();
+      }
+    });
+
+    it('主代碼, 原廠 and 課程群組 cannot be edited', async () => {
+      for (const field of READ_ONLY) {
+        await dblclick(field);
+        expect(editor(field)).withContext(field).toBeNull();
+        expect(comp().editing()).withContext(field).toBeNull();
+      }
+      expect(cell('partnerPkid').querySelector('a')?.textContent).toBe('Microsoft');
+    });
+
+    it('uses an editor matching the column type', async () => {
+      await dblclick('title');
+      expect(input('title').type).toBe('text');
+      comp().cancelEdit();
+
+      await dblclick('hour');
+      expect(input('hour').type).toBe('number');
+      comp().cancelEdit();
+
+      await dblclick('scheduleOn');
+      expect(cell('scheduleOn').querySelector('p-datepicker')).not.toBeNull();
+      comp().cancelEdit();
+
+      await dblclick('publishStatusPkid');
+      expect(cell('publishStatusPkid').querySelector('p-select')).not.toBeNull();
+      comp().cancelEdit();
+
+      await dblclick('canRepeat');
+      expect(cell('canRepeat').querySelector('p-checkbox')).not.toBeNull();
+    });
+
+    it('on blur, merges the change into the full record and calls the update endpoint', async () => {
+      await dblclick('title');
+      await typeAndBlur('title', '  Azure 新版  ');
+
+      expect(service.getById).toHaveBeenCalledOnceWith(1);
+      const { partner: _p, courseGroup: _g, publishStatus: _s, ...expected } = { ...full(1), title: 'Azure 新版' };
+      expect(service.update).toHaveBeenCalledOnceWith(expected);
+      // Long text and N-N links from getById survive the PUT.
+      expect(service.update.calls.mostRecent().args[0].material).toBe('完整教材');
+      expect(service.update.calls.mostRecent().args[0].jobCategoryPkids).toEqual([2, 1]);
+      expect(editor('title')).toBeNull();
+      expect(cell('title').textContent).toContain('Azure 新版');
+    });
+
+    it('saves numbers as numbers', async () => {
+      await dblclick('learningCredit');
+      await typeAndBlur('learningCredit', '2.5');
+
+      expect(service.update).toHaveBeenCalledTimes(1);
+      expect(service.update.calls.mostRecent().args[0].learningCredit).toBe(2.5);
+      expect(cell('learningCredit').textContent).toContain('2.5');
+    });
+
+    it('saves 上架狀態 from the dropdown and shows the new label', async () => {
+      await dblclick('publishStatusPkid');
+      await setDraftAndCommit(1);
+
+      expect(service.update.calls.mostRecent().args[0].publishStatusPkid).toBe(1);
+      expect(cell('publishStatusPkid').textContent).toContain('草稿');
+    });
+
+    it('saves 允許重聽 from the checkbox on blur', async () => {
+      await dblclick('canRepeat');
+      const box = input('canRepeat');
+      box.click(); // true → false
+      box.dispatchEvent(new Event('blur'));
+      fixture.detectChanges();
+
+      expect(service.update).toHaveBeenCalledTimes(1);
+      expect(service.update.calls.mostRecent().args[0].canRepeat).toBeFalse();
+    });
+
+    it('saves a valid date as yyyy-MM-dd', async () => {
+      await dblclick('scheduleOn');
+      await setDraftAndCommit(new Date(2027, 2, 5));
+
+      expect(service.update.calls.mostRecent().args[0].scheduleOn).toBe('2027-03-05');
+      expect(cell('scheduleOn').textContent).toContain('2027-03-05');
+    });
+
+    it('does not save while the datepicker / dropdown popup is open', async () => {
+      await dblclick('scheduleOff');
+      comp().onOverlayBlur(true);
+      expect(service.update).not.toHaveBeenCalled();
+      expect(editor('scheduleOff')).not.toBeNull();
+    });
+
+    it('does not call the API when the value is unchanged', async () => {
+      await dblclick('courseId');
+      await typeAndBlur('courseId', 'AZ-900');
+
+      expect(service.getById).not.toHaveBeenCalled();
+      expect(service.update).not.toHaveBeenCalled();
+      expect(editor('courseId')).toBeNull();
+    });
+
+    it('Escape cancels without saving', async () => {
+      await dblclick('title');
+      input('title').value = 'x';
+      input('title').dispatchEvent(new Event('input'));
+      input('title').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+
+      expect(editor('title')).toBeNull();
+      expect(cell('title').textContent).toContain('Azure 雲端基礎');
+      expect(service.update).not.toHaveBeenCalled();
+    });
+
+    describe('validation blocks the save and keeps the cell in edit mode', () => {
+      afterEach(() => {
+        expect(service.getById).not.toHaveBeenCalled();
+        expect(service.update).not.toHaveBeenCalled();
+      });
+
+      for (const field of ['title', 'courseId', 'prodCourseId']) {
+        it(`required text: ${field}`, async () => {
+          await dblclick(field);
+          await typeAndBlur(field, '   ');
+          expect(editor(field)).not.toBeNull();
+          expect(error(field)).toContain('必填');
+        });
+      }
+
+      for (const field of ['hour', 'listPrice', 'learningCredit']) {
+        it(`non-negative number: ${field}`, async () => {
+          await dblclick(field);
+          await typeAndBlur(field, '-1');
+          expect(editor(field)).not.toBeNull();
+          expect(error(field)).toContain('不可為負數');
+        });
+
+        it(`required number: ${field}`, async () => {
+          await dblclick(field);
+          await typeAndBlur(field, '');
+          expect(error(field)).toContain('必填');
+        });
+      }
+
+      it('whole numbers for 時數 / 定價, one decimal for 點數', async () => {
+        await dblclick('hour');
+        await typeAndBlur('hour', '1.5');
+        expect(error('hour')).toContain('整數');
+        comp().cancelEdit();
+
+        await dblclick('learningCredit');
+        await typeAndBlur('learningCredit', '1.25');
+        expect(error('learningCredit')).toContain('1 位小數');
+      });
+
+      it('valid dates: empty and invalid dates are rejected', async () => {
+        await dblclick('scheduleOn');
+        await setDraftAndCommit(null);
+        expect(error('scheduleOn')).toContain('必填');
+
+        await setDraftAndCommit(new Date('not a date'));
+        expect(error('scheduleOn')).toContain('有效日期');
+      });
+
+      it('上架日期 must not be after 下架日期', async () => {
+        await dblclick('scheduleOn');
+        await setDraftAndCommit(new Date(2036, 0, 2)); // row's scheduleOff is 2036-01-01
+        expect(editor('scheduleOn')).not.toBeNull();
+        expect(error('scheduleOn')).toContain('上架日期不可晚於下架日期');
+      });
+
+      it('下架日期 must not be before 上架日期', async () => {
+        await dblclick('scheduleOff');
+        await setDraftAndCommit(new Date(2025, 11, 31)); // row's scheduleOn is 2026-01-01
+        expect(error('scheduleOff')).toContain('下架日期不可早於上架日期');
+      });
+
+      it('other cells cannot be opened until the invalid value is fixed or cancelled', async () => {
+        await dblclick('title');
+        await typeAndBlur('title', '');
+        await dblclick('courseId');
+        expect(editor('courseId')).toBeNull();
+        expect(editor('title')).not.toBeNull();
+      });
+    });
+
+    it('an invalid edit can be corrected and then saved', async () => {
+      await dblclick('hour');
+      await typeAndBlur('hour', '-3');
+      expect(error('hour')).toBeTruthy();
+
+      await typeAndBlur('hour', '12');
+      expect(editor('hour')).toBeNull();
+      expect(service.update.calls.mostRecent().args[0].hour).toBe(12);
+    });
+
+    it('same date range check allows equal dates', async () => {
+      await dblclick('scheduleOff');
+      await setDraftAndCommit(new Date(2026, 0, 1));
+      expect(service.update.calls.mostRecent().args[0].scheduleOff).toBe('2026-01-01');
+    });
+
+    it('reverts the cell to its previous value when the save fails', async () => {
+      service.update.and.returnValue(throwError(() => new Error('400')));
+
+      await dblclick('listPrice');
+      await typeAndBlur('listPrice', '12000');
+
+      expect(service.update).toHaveBeenCalledTimes(1);
+      expect(editor('listPrice')).toBeNull();
+      expect(cell('listPrice').textContent).toContain('9,000');
+      expect(cell('listPrice').textContent).not.toContain('12,000');
+    });
+
+    it('reverts when loading the full record fails', async () => {
+      service.getById.and.returnValue(throwError(() => new Error('404')));
+
+      await dblclick('title');
+      await typeAndBlur('title', '新名稱');
+
+      expect(service.update).not.toHaveBeenCalled();
+      expect(cell('title').textContent).toContain('Azure 雲端基礎');
     });
   });
 });

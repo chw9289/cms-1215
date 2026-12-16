@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="title">
     <h1>課程 Course</h1>
-    <span class="subtitle">訓練課程主檔</span>
+    <span class="subtitle">訓練課程主檔　·　雙擊儲存格可直接編輯</span>
   </div>
   <div class="actions">
     <p-button label="搜尋條件" icon="pi pi-filter" severity="secondary" data-testid="filter-btn"
@@ -40,30 +40,74 @@
     </ng-template>
     <ng-template #body let-c>
       <tr data-testid="course-row">
-        <td>{{ c.pkid }}</td>
-        <td class="col-num">{{ c.displayOrder }}</td>
-        <td class="nowrap">{{ c.courseId }}</td>
-        <td class="nowrap">{{ c.prodCourseId }}</td>
-        <td>{{ c.title }}</td>
-        <td class="nowrap">
+        <!-- Read-only: 主代碼, 原廠, 課程群組. Every other data cell: double-click to edit, saved on blur. -->
+        <td data-field="pkid">{{ c.pkid }}</td>
+        <td class="col-num editable" data-field="displayOrder" [class.editing]="isEditing(c, 'displayOrder')"
+            [class.saving]="savingRows().has(c.pkid)" (dblclick)="startEdit(c, 'displayOrder', $event)">
+          @if (isEditing(c, 'displayOrder')) { <ng-container *ngTemplateOutlet="cellEditor" /> } @else { {{ c.displayOrder }} }
+        </td>
+        <td class="nowrap editable" data-field="courseId" [class.editing]="isEditing(c, 'courseId')"
+            [class.saving]="savingRows().has(c.pkid)" (dblclick)="startEdit(c, 'courseId', $event)">
+          @if (isEditing(c, 'courseId')) { <ng-container *ngTemplateOutlet="cellEditor" /> } @else { {{ c.courseId }} }
+        </td>
+        <td class="nowrap editable" data-field="prodCourseId" [class.editing]="isEditing(c, 'prodCourseId')"
+            [class.saving]="savingRows().has(c.pkid)" (dblclick)="startEdit(c, 'prodCourseId', $event)">
+          @if (isEditing(c, 'prodCourseId')) { <ng-container *ngTemplateOutlet="cellEditor" /> } @else { {{ c.prodCourseId }} }
+        </td>
+        <td class="editable" data-field="title" [class.editing]="isEditing(c, 'title')"
+            [class.saving]="savingRows().has(c.pkid)" (dblclick)="startEdit(c, 'title', $event)">
+          @if (isEditing(c, 'title')) { <ng-container *ngTemplateOutlet="cellEditor" /> } @else { {{ c.title }} }
+        </td>
+        <td class="nowrap" data-field="partnerPkid">
           <a [routerLink]="['/partners', c.partnerPkid]" data-testid="partner-link">{{ c.partner?.name }}</a>
         </td>
-        <td class="nowrap">
+        <td class="nowrap" data-field="courseGroupPkid">
           @if (c.courseGroup) {
             <a [routerLink]="['/course-groups', c.courseGroupPkid]" data-testid="course-group-link">{{ c.courseGroup.description }}</a>
           } @else {
             <span class="muted">—</span>
           }
         </td>
-        <td class="nowrap">
-          <a [routerLink]="['/publish-statuses', c.publishStatusPkid]" data-testid="publish-status-link">{{ c.publishStatus?.description }}</a>
+        <td class="nowrap editable" data-field="publishStatusPkid" [class.editing]="isEditing(c, 'publishStatusPkid')"
+            [class.saving]="savingRows().has(c.pkid)" (dblclick)="startEdit(c, 'publishStatusPkid', $event)">
+          @if (isEditing(c, 'publishStatusPkid')) {
+            <ng-container *ngTemplateOutlet="cellEditor" />
+          } @else {
+            <span data-testid="publish-status-label">{{ c.publishStatus?.description }}</span>
+          }
         </td>
-        <td class="nowrap">{{ c.scheduleOn }}</td>
-        <td class="nowrap">{{ c.scheduleOff }}</td>
-        <td class="col-right">{{ c.hour }}</td>
-        <td class="col-right">{{ c.listPrice | number: '1.0-0' }}</td>
-        <td class="col-right">{{ c.learningCredit | number: '1.0-1' }}</td>
-        <td class="col-num"><ng-container *ngTemplateOutlet="flag; context: { $implicit: c.canRepeat }" /></td>
+        <td class="nowrap editable" data-field="scheduleOn" [class.editing]="isEditing(c, 'scheduleOn')"
+            [class.saving]="savingRows().has(c.pkid)" (dblclick)="startEdit(c, 'scheduleOn', $event)">
+          @if (isEditing(c, 'scheduleOn')) { <ng-container *ngTemplateOutlet="cellEditor" /> } @else { {{ c.scheduleOn }} }
+        </td>
+        <td class="nowrap editable" data-field="scheduleOff" [class.editing]="isEditing(c, 'scheduleOff')"
+            [class.saving]="savingRows().has(c.pkid)" (dblclick)="startEdit(c, 'scheduleOff', $event)">
+          @if (isEditing(c, 'scheduleOff')) { <ng-container *ngTemplateOutlet="cellEditor" /> } @else { {{ c.scheduleOff }} }
+        </td>
+        <td class="col-right editable" data-field="hour" [class.editing]="isEditing(c, 'hour')"
+            [class.saving]="savingRows().has(c.pkid)" (dblclick)="startEdit(c, 'hour', $event)">
+          @if (isEditing(c, 'hour')) { <ng-container *ngTemplateOutlet="cellEditor" /> } @else { {{ c.hour }} }
+        </td>
+        <td class="col-right editable" data-field="listPrice" [class.editing]="isEditing(c, 'listPrice')"
+            [class.saving]="savingRows().has(c.pkid)" (dblclick)="startEdit(c, 'listPrice', $event)">
+          @if (isEditing(c, 'listPrice')) { <ng-container *ngTemplateOutlet="cellEditor" /> } @else { {{ c.listPrice | number: '1.0-0' }} }
+        </td>
+        <td class="col-right editable" data-field="learningCredit" [class.editing]="isEditing(c, 'learningCredit')"
+            [class.saving]="savingRows().has(c.pkid)" (dblclick)="startEdit(c, 'learningCredit', $event)">
+          @if (isEditing(c, 'learningCredit')) {
+            <ng-container *ngTemplateOutlet="cellEditor" />
+          } @else {
+            {{ c.learningCredit | number: '1.0-1' }}
+          }
+        </td>
+        <td class="col-num editable" data-field="canRepeat" [class.editing]="isEditing(c, 'canRepeat')"
+            [class.saving]="savingRows().has(c.pkid)" (dblclick)="startEdit(c, 'canRepeat', $event)">
+          @if (isEditing(c, 'canRepeat')) {
+            <ng-container *ngTemplateOutlet="cellEditor" />
+          } @else {
+            <ng-container *ngTemplateOutlet="flag; context: { $implicit: c.canRepeat }" />
+          }
+        </td>
         <td class="col-actions" alignFrozen="right" pFrozenColumn>
           <p-button icon="pi pi-eye" [text]="true" [rounded]="true" severity="secondary"
                     pTooltip="檢視" tooltipPosition="top" ariaLabel="檢視" data-testid="view-btn" (onClick)="view(c)" />
@@ -86,6 +130,47 @@
   } @else {
     <i class="pi pi-minus flag-off" aria-label="否"></i>
   }
+</ng-template>
+
+<!-- Editor for the one cell in edit mode. Saves on blur (Enter too); Esc cancels. -->
+<ng-template #cellEditor>
+  @let e = editing()!;
+  @let def = fields[e.field];
+  <div class="cell-editor" #box data-testid="cell-editor">
+    @switch (def.kind) {
+      @case ('text') {
+        <input pInputText type="text" [attr.aria-label]="def.label" [(ngModel)]="e.draft" [attr.maxlength]="def.max"
+               [class.ng-invalid]="!!e.error" [class.ng-dirty]="!!e.error"
+               (blur)="commitEdit()" (keydown.enter)="commitEdit()" (keydown.escape)="cancelEdit()" />
+      }
+      @case ('number') {
+        <input pInputText type="number" [attr.aria-label]="def.label" [(ngModel)]="e.draft"
+               [attr.min]="def.min === 0 ? 0 : null" [attr.step]="def.decimals ? 0.1 : 1"
+               [class.ng-invalid]="!!e.error" [class.ng-dirty]="!!e.error"
+               (blur)="commitEdit()" (keydown.enter)="commitEdit()" (keydown.escape)="cancelEdit()" />
+      }
+      @case ('date') {
+        <p-datepicker #dp [(ngModel)]="e.draft" dateFormat="yy-mm-dd" appendTo="body" [ariaLabel]="def.label"
+                      [class.ng-invalid]="!!e.error" [class.ng-dirty]="!!e.error"
+                      (onBlur)="onOverlayBlur(dp.overlayVisible)" (onClose)="onOverlayHide(box)"
+                      (keydown.escape)="cancelEdit()" />
+      }
+      @case ('select') {
+        <p-select #sel [(ngModel)]="e.draft" [options]="publishStatuses()" optionLabel="description" optionValue="pkid"
+                  appendTo="body" [ariaLabel]="def.label" [fluid]="true"
+                  [class.ng-invalid]="!!e.error" [class.ng-dirty]="!!e.error"
+                  (onBlur)="onOverlayBlur(sel.overlayVisible)" (onHide)="onOverlayHide(box)"
+                  (keydown.escape)="cancelEdit()" />
+      }
+      @case ('checkbox') {
+        <p-checkbox [(ngModel)]="e.draft" [binary]="true" [ariaLabel]="def.label"
+                    (onBlur)="commitEdit()" (keydown.escape)="cancelEdit()" />
+      }
+    }
+    @if (e.error) {
+      <small class="cell-error" data-testid="cell-error">{{ e.error }}（Esc 取消）</small>
+    }
+  </div>
 </ng-template>
 
 <p-drawer [visible]="filterVisible()" (visibleChange)="filterVisible.set($event)"
