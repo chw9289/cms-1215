@@ -9,9 +9,6 @@ public interface IAppUserRepository
     Task<AppUser?> GetByIdAsync(int pkid);
     Task<bool> UserIdExistsAsync(string userId);
 
-    /// <summary>UserIds of active users holding the role (RoleId compared by DB collation).</summary>
-    Task<IReadOnlyList<string>> GetActiveUserIdsInRoleAsync(string roleId);
-
     /// <summary>Which of the given UserIds exist (as stored).</summary>
     Task<IReadOnlyList<string>> ExistingUserIdsAsync(IEnumerable<string> userIds);
 
@@ -19,8 +16,9 @@ public interface IAppUserRepository
     /// Throws <see cref="DuplicateKeyException"/> when the UserId was taken meanwhile.</summary>
     Task<int> CreateAsync(AppUserRequest request, string passwordHash);
 
-    /// <summary>Updates UserName / IsActive / roles. Never touches UserId or PasswordHash.</summary>
-    Task<bool> UpdateAsync(AppUserRequest request);
+    /// <summary>Updates UserName / IsActive / roles. Never touches UserId or PasswordHash.
+    /// Refused (<see cref="GuardedWrite.LastAdmin"/>, nothing saved) when it would leave no active Admin.</summary>
+    Task<GuardedWrite> UpdateAsync(AppUserRequest request);
 
     /// <summary>Self-service profile edit: sets only UserName for the given UserId; false when the user does not exist.</summary>
     Task<bool> UpdateUserNameAsync(string userId, string userName);
@@ -30,7 +28,8 @@ public interface IAppUserRepository
     /// verified) and the Admin reset-to-default. The only way PasswordHash changes after create.</summary>
     Task<bool> SetPasswordAsync(string userId, string passwordHash);
 
-    Task<bool> DeleteAsync(int pkid);
+    /// <summary>Refused (<see cref="GuardedWrite.LastAdmin"/>) when it would leave no active Admin.</summary>
+    Task<GuardedWrite> DeleteAsync(int pkid);
 
     /// <summary>Login lookup by UserId (DB collation decides case): includes PasswordHash and RoleIds. Server-side only.</summary>
     Task<AppUserCredential?> GetCredentialAsync(string userId);

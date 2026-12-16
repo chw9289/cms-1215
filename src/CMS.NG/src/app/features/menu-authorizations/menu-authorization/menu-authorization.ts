@@ -139,7 +139,8 @@ export class MenuAuthorization implements OnInit {
     this.grantsApi.saveGrants(role.pkid, pkids).subscribe({
       next: () => {
         this.saving.set(false);
-        this.saved.set(new Set(pkids));
+        // The picker is disabled while saving; still, never record one role's grants as another's.
+        if (this.rolePkid() === role.pkid) this.saved.set(new Set(pkids));
         this.messages.add({ severity: 'success', summary: '已儲存', detail: `${role.roleId} 的選單權限` });
       },
       error: () => this.saving.set(false),

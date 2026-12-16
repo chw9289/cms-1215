@@ -106,16 +106,18 @@ public class AppUserRepository(IDbConnectionFactory db) : IAppUserRepository
         return pkid;
     }
 
-    public async Task<bool> UpdateAsync(AppUserRequest request)
+    public async Task<GuardedWrite> UpdateAsync(AppUserRequest request)
     {
         using var conn = db.CreateConnection();
         conn.Open();
         using var tx = conn.BeginTransaction();
+        await AdminGuard.LockAsync(conn, tx);
 
         // UserId is the table's natural PK (and FK target) — it is never changed on update.
         var userId = await conn.ExecuteScalarAsync<string?>(
             "SELECT UserId FROM AppUser WHERE pkid = @Pkid", new { request.Pkid }, tx);
-        if (userId is null) return false;
+        if (userId is null) return GuardedWrite.NotFound;
+        var adminsBefore = await AdminGuard.CountActiveAdminsAsync(conn, tx);
 
         // PasswordHash / PasswordUpdatedTime are only changed by SetPasswordAsync.
         await conn.ExecuteAsync(
@@ -123,8 +125,13 @@ public class AppUserRepository(IDbConnectionFactory db) : IAppUserRepository
             new { request.UserName, request.IsActive, request.Pkid }, tx);
 
         await SyncRolesAsync(conn, tx, userId, request.RoleIds);
+        if (AdminGuard.LeftNoAdmin(adminsBefore, await AdminGuard.CountActiveAdminsAsync(conn, tx)))
+        {
+            tx.Rollback();
+            return GuardedWrite.LastAdmin;
+        }
         tx.Commit();
-        return true;
+        return GuardedWrite.Done;
     }
 
     public async Task<bool> UpdateUserNameAsync(string userId, string userName)
@@ -143,30 +150,27 @@ public class AppUserRepository(IDbConnectionFactory db) : IAppUserRepository
             new { userId, passwordHash }) > 0;
     }
 
-    public async Task<bool> DeleteAsync(int pkid)
+    public async Task<GuardedWrite> DeleteAsync(int pkid)
     {
         using var conn = db.CreateConnection();
         conn.Open();
         using var tx = conn.BeginTransaction();
+        await AdminGuard.LockAsync(conn, tx);
 
         var userId = await conn.ExecuteScalarAsync<string?>(
             "SELECT UserId FROM AppUser WHERE pkid = @pkid", new { pkid }, tx);
-        if (userId is null) return false;
+        if (userId is null) return GuardedWrite.NotFound;
+        var adminsBefore = await AdminGuard.CountActiveAdminsAsync(conn, tx);
 
         await conn.ExecuteAsync("DELETE FROM AppUserRole WHERE UserId = @userId", new { userId }, tx);
         await conn.ExecuteAsync("DELETE FROM AppUser WHERE pkid = @pkid", new { pkid }, tx);
+        if (AdminGuard.LeftNoAdmin(adminsBefore, await AdminGuard.CountActiveAdminsAsync(conn, tx)))
+        {
+            tx.Rollback();
+            return GuardedWrite.LastAdmin;
+        }
         tx.Commit();
-        return true;
-    }
-
-    public async Task<IReadOnlyList<string>> GetActiveUserIdsInRoleAsync(string roleId)
-    {
-        using var conn = db.CreateConnection();
-        return (await conn.QueryAsync<string>("""
-            SELECT u.UserId FROM AppUser u
-            JOIN AppUserRole ur ON ur.UserId = u.UserId
-            WHERE u.IsActive = 1 AND ur.RoleId = @roleId
-            """, new { roleId })).ToList();
+        return GuardedWrite.Done;
     }
 
     public async Task<IReadOnlyList<string>> ExistingUserIdsAsync(IEnumerable<string> userIds)
@@ -181,7 +185,7 @@ public class AppUserRepository(IDbConnectionFactory db) : IAppUserRepository
     {
         using var conn = db.CreateConnection();
         var credential = await conn.QuerySingleOrDefaultAsync<AppUserCredential>(
-            "SELECT UserId, UserName, IsActive, PasswordHash FROM AppUser WHERE UserId = @userId",
+            "SELECT UserId, UserName, IsActive, PasswordHash, PasswordUpdatedTime FROM AppUser WHERE UserId = @userId",
             new { userId });
         if (credential is null) return null;
 

@@ -62,7 +62,7 @@ public class MenuReorderTests : IDisposable
     {
         await _client.PutAsJsonAsync(GroupOrder, new[] { 3, 2, 1 });
 
-        var mine = (await _client.GetFromJsonAsync<List<UserMenuGroup>>("/api/menu-groups/mine"))!;
+        var mine = (await _client.GetFromJsonAsync<UserMenu>("/api/menu-groups/mine"))!.Groups;
         Assert.Equal(["Course", "Admin", "Home"], mine.Select(g => g.LabelEn));
     }
 

@@ -146,7 +146,7 @@ describe('MyProfile', () => {
 
     const host = TestBed.createComponent(ShellHost);
     host.detectChanges();
-    ctrl.expectOne(MY_MENU_URL).flush([]); // the shell loads the signed-in user's menu once
+    ctrl.expectOne(MY_MENU_URL).flush({ roles: [], groups: [] }); // the shell loads the signed-in user's menu once
     const root = host.nativeElement as HTMLElement;
     const shellName = () => root.querySelector('[data-testid="current-user"] .user-name')?.textContent?.trim();
     expect(shellName()).toBe('Helen Lin');

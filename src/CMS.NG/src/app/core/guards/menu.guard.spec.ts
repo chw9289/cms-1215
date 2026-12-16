@@ -56,7 +56,13 @@ describe('menuGuard / landingGuard', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         MessageService,
-        { provide: AuthService, useValue: { user, hasRole, isAuthenticated: () => user() !== null } },
+        {
+          provide: AuthService,
+          useValue: {
+            user, hasRole, isAuthenticated: () => user() !== null,
+            updateRoles: (roles: string[]) => user.update((u) => (u ? { ...u, roles } : u)),
+          },
+        },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -65,12 +71,12 @@ describe('menuGuard / landingGuard', () => {
   }
 
   /** Navigates; answers the menu request if the navigation is the one that starts it. */
-  async function go(url: string, menu: UserMenuGroup[] | 'fail' = userMenu): Promise<string> {
+  async function go(url: string, menu: UserMenuGroup[] | 'fail' = userMenu, currentRoles?: string[]): Promise<string> {
     const nav = harness.navigateByUrl(url);
     await new Promise((r) => setTimeout(r));
     for (const req of http.match(MY_MENU_URL)) {
       if (menu === 'fail') req.flush({ message: 'boom' }, { status: 500, statusText: 'Server Error' });
-      else req.flush(menu);
+      else req.flush({ roles: currentRoles ?? user()?.roles ?? [], groups: menu });
     }
     await nav;
     return TestBed.inject(Router).url;
@@ -127,6 +133,11 @@ describe('menuGuard / landingGuard', () => {
       expect(toast).toHaveBeenCalledOnceWith(deniedToast());
     });
 
+    it('promoted to Admin since login: opens Admin-only pages without signing in again', async () => {
+      expect(await go('/menu-groups', userMenu, ['User', 'Admin'])).toBe('/menu-groups');
+      expect(toast).not.toHaveBeenCalled();
+    });
+
     it('with an empty menu, lands on My Profile', async () => {
       expect(await go('/courses', [])).toBe('/profile');
       expect(toast).toHaveBeenCalledOnceWith(deniedToast());
@@ -159,6 +170,16 @@ describe('menuGuard / landingGuard', () => {
     it('unknown URLs go to the landing page too', async () => {
       expect(await go('/no-such-page/1')).toBe('/courses');
       expect(toast).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('an Admin demoted since login (the token still says Admin)', () => {
+    beforeEach(() => setup(['Admin']));
+
+    it('is refused Admin-only pages and pages outside their menu, as the API now sees them', async () => {
+      expect(await go('/menu-groups', userMenu, ['User'])).toBe('/courses');
+      expect(await go('/partners')).toBe('/courses');
+      expect(toast).toHaveBeenCalledTimes(2);
     });
   });
 

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using CMS.API.Models;
 using CMS.API.Tests.Infrastructure;
 
 namespace CMS.API.Tests.Auth;
@@ -59,6 +60,17 @@ public class LiveUserCheckTests : IDisposable
             new { pkid, userId = "ann", userName = "ann", isActive = true, roleIds = new[] { "Editor", "Admin" } });
         Assert.Equal(HttpStatusCode.Forbidden, res.StatusCode);
         Assert.Equal(["Editor"], (await _factory.AppUsers.GetByIdAsync(pkid))!.RoleIds);
+    }
+
+    [Fact]
+    public async Task MyMenu_ReportsTheCurrentRoles_SoTheAppCanFollowARoleChange()
+    {
+        var (client, pkid) = await SignInAsync("ann", "Admin");
+
+        await SetAsync(pkid, "ann", isActive: true, "Editor");
+
+        var mine = (await client.GetFromJsonAsync<UserMenu>("/api/menu-groups/mine"))!;
+        Assert.Equal(["Editor"], mine.Roles);
     }
 
     [Fact]

@@ -27,7 +27,7 @@ public class AppRoleMenuItemsControllerTests : IDisposable
     private async Task<List<string>> MineAsync(string userId, params string[] roles)
     {
         using var client = await _factory.CreateClientAsAsync(userId, roles);
-        var menu = (await client.GetFromJsonAsync<List<UserMenuGroup>>("/api/menu-groups/mine"))!;
+        var menu = (await client.GetFromJsonAsync<UserMenu>("/api/menu-groups/mine"))!.Groups;
         return [.. menu.SelectMany(g => g.Items).Select(i => i.Route)];
     }
 

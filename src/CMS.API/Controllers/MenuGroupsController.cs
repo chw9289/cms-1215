@@ -11,14 +11,15 @@ namespace CMS.API.Controllers;
 [Route("api/menu-groups")]
 public class MenuGroupsController(IMenuRepository repo) : ControllerBase
 {
-    /// <summary>The signed-in user's menu, filtered by the role claims in their token (see <see cref="MenuVisibility"/>).</summary>
+    /// <summary>The signed-in user's current roles and their menu (see <see cref="MenuVisibility"/>).</summary>
     [HttpGet("mine")]
-    public async Task<ActionResult<List<UserMenuGroup>>> GetMine()
+    public async Task<ActionResult<UserMenu>> GetMine()
     {
+        // Role claims are the user's current roles: JwtBearerSetup replaces the token's with the database's.
         var roles = User.FindAll(AccessTokenService.RoleClaim).Select(c => c.Value).ToList();
         var isAdmin = MenuVisibility.IsAdmin(roles);
         IReadOnlyCollection<int> granted = isAdmin ? [] : await repo.GetGrantedItemPkidsAsync(roles);
-        return Ok(MenuVisibility.ForUser(await repo.GetTreeAsync(), isAdmin, granted));
+        return Ok(new UserMenu { Roles = roles, Groups = MenuVisibility.ForUser(await repo.GetTreeAsync(), isAdmin, granted) });
     }
 
     /// <summary>Every group and item, inactive included, in display order. Admin only.</summary>

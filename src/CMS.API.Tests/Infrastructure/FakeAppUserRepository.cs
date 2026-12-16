@@ -120,17 +120,35 @@ public class FakeAppUserRepository : IAppUserRepository
         }
     }
 
-    public Task<bool> UpdateAsync(AppUserRequest req)
+    public Task<GuardedWrite> UpdateAsync(AppUserRequest req)
     {
         lock (_lock)
         {
             var u = _rows.FirstOrDefault(r => r.User.Pkid == req.Pkid)?.User;
-            if (u is null) return Task.FromResult(false);
+            if (u is null) return Task.FromResult(GuardedWrite.NotFound);
+            var roles = DistinctRoles(req.RoleIds);
+            var before = ActiveAdmins();
+            var after = ActiveAdmins(u.UserId) + (req.IsActive && IsAdmin(roles) ? 1 : 0);
+            if (before > 0 && after == 0) return Task.FromResult(GuardedWrite.LastAdmin);
             u.UserName = req.UserName;
             u.IsActive = req.IsActive;
-            u.RoleIds = DistinctRoles(req.RoleIds);
-            return Task.FromResult(true);
+            u.RoleIds = roles;
+            return Task.FromResult(GuardedWrite.Done);
         }
+    }
+
+    private static bool IsAdmin(IEnumerable<string> roles) => roles.Contains("Admin", StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Active users holding Admin, leaving out <paramref name="exceptUserId"/>. Call inside the lock.</summary>
+    private int ActiveAdmins(string? exceptUserId = null)
+        => _rows.Count(r => r.User.IsActive && IsAdmin(r.User.RoleIds)
+            && !string.Equals(r.User.UserId, exceptUserId, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Whether the user exists and is active (case-insensitive), for the role fake's Admin guard.</summary>
+    public bool IsActiveUser(string userId)
+    {
+        lock (_lock)
+            return _rows.Any(r => r.User.IsActive && string.Equals(r.User.UserId, userId, StringComparison.OrdinalIgnoreCase));
     }
 
     public Task<bool> UpdateUserNameAsync(string userId, string userName)
@@ -158,18 +176,16 @@ public class FakeAppUserRepository : IAppUserRepository
         }
     }
 
-    public Task<bool> DeleteAsync(int pkid)
+    public Task<GuardedWrite> DeleteAsync(int pkid)
     {
         lock (_lock)
-            return Task.FromResult(_rows.RemoveAll(r => r.User.Pkid == pkid) > 0);
-    }
-
-    public Task<IReadOnlyList<string>> GetActiveUserIdsInRoleAsync(string roleId)
-    {
-        lock (_lock)
-            return Task.FromResult<IReadOnlyList<string>>(_rows
-                .Where(r => r.User.IsActive && r.User.RoleIds.Contains(roleId, StringComparer.OrdinalIgnoreCase))
-                .Select(r => r.User.UserId).ToList());
+        {
+            var u = _rows.FirstOrDefault(r => r.User.Pkid == pkid)?.User;
+            if (u is null) return Task.FromResult(GuardedWrite.NotFound);
+            if (ActiveAdmins() > 0 && ActiveAdmins(u.UserId) == 0) return Task.FromResult(GuardedWrite.LastAdmin);
+            _rows.RemoveAll(r => r.User.Pkid == pkid);
+            return Task.FromResult(GuardedWrite.Done);
+        }
     }
 
     public Task<IReadOnlyList<string>> ExistingUserIdsAsync(IEnumerable<string> userIds)
@@ -189,6 +205,7 @@ public class FakeAppUserRepository : IAppUserRepository
             {
                 UserId = row.User.UserId, UserName = row.User.UserName, IsActive = row.User.IsActive,
                 PasswordHash = row.PasswordHash, RoleIds = [.. row.User.RoleIds],
+                PasswordUpdatedTime = row.User.PasswordUpdatedTime,
             });
         }
     }

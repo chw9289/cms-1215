@@ -53,14 +53,16 @@ export class AuthService {
 
   login(userId: string, password: string): Observable<AuthUser> {
     return this.http.post<LoginResponse>(LOGIN_URL, { userId, password }).pipe(
-      map((res) => {
-        const user = toAuthUser(res);
-        if (!user) throw new Error('Login response carried an unreadable access token');
-        sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(res));
-        this._user.set(user);
-        return user;
-      }),
+      map((res) => this.signIn(res)),
     );
+  }
+
+  private signIn(res: LoginResponse): AuthUser {
+    const user = toAuthUser(res);
+    if (!user) throw new Error('Login response carried an unreadable access token');
+    sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(res));
+    this._user.set(user);
+    return user;
   }
 
   /**
@@ -84,10 +86,24 @@ export class AuthService {
 
   /**
    * Changes the signed-in user's password (the API takes the user from the bearer token).
-   * A wrong current password is a 400 (not 401), so it never signs the user out; the token stays valid.
+   * A wrong current password is a 400 (not 401), so it never signs the user out.
    */
-  changePassword(request: ChangePasswordRequest): Observable<void> {
-    return this.http.post<void>(CHANGE_PASSWORD_URL, request);
+  changePassword(request: ChangePasswordRequest): Observable<AuthUser> {
+    // The change ends every session holding the old password stamp, this one included; the API answers with a
+    // new token for this tab, kept like a login.
+    return this.http.post<LoginResponse>(CHANGE_PASSWORD_URL, request).pipe(map((res) => this.signIn(res)));
+  }
+
+  /**
+   * The user's current roles as the API reads them now (GET /menu-groups/mine). The token's roles are frozen at
+   * login; this keeps role checks (hasRole, page guards) in step with a promotion or demotion. Memory only:
+   * a reload starts from the token again until the menu reloads.
+   */
+  updateRoles(roles: string[]): void {
+    const current = this._user();
+    if (!current) return;
+    const same = current.roles.length === roles.length && current.roles.every((r, i) => r === roles[i]);
+    if (!same) this._user.set({ ...current, roles: [...roles] });
   }
 
   /** Signs out and clears all of sessionStorage (also the saved list filters of this tab). */

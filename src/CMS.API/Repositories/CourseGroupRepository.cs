@@ -64,20 +64,25 @@ public class CourseGroupRepository(IDbConnectionFactory db) : ICourseGroupReposi
     public async Task<DeleteResult> DeleteAsync(short pkid)
     {
         using var conn = db.CreateConnection();
-        // FK_Course_CourseGroup is ON DELETE CASCADE: deleting a group would silently delete its courses
-        // (and their certification / job-category links). Refuse while any course uses it.
-        if (await conn.ExecuteScalarAsync<bool>(
-                "SELECT CASE WHEN EXISTS (SELECT 1 FROM Course WHERE CourseGroup_pkid = @pkid) THEN 1 ELSE 0 END",
-                new { pkid }))
-            return DeleteResult.InUse;
         try
         {
-            var affected = await conn.ExecuteAsync("DELETE FROM CourseGroup WHERE pkid = @pkid", new { pkid });
-            return affected > 0 ? DeleteResult.Deleted : DeleteResult.NotFound;
+            // FK_Course_CourseGroup is ON DELETE CASCADE: a plain DELETE would silently delete the group's courses
+            // (and their certification / job-category links). Delete only while no course uses the group, in one
+            // statement; UPDLOCK + HOLDLOCK keeps a course from being saved into the group until it completes.
+            var affected = await conn.ExecuteAsync("""
+                DELETE FROM CourseGroup
+                WHERE pkid = @pkid
+                  AND NOT EXISTS (SELECT 1 FROM Course WITH (UPDLOCK, HOLDLOCK) WHERE CourseGroup_pkid = @pkid)
+                """, new { pkid });
+            if (affected > 0) return DeleteResult.Deleted;
+
+            var exists = await conn.ExecuteScalarAsync<bool>(
+                "SELECT CASE WHEN EXISTS (SELECT 1 FROM CourseGroup WHERE pkid = @pkid) THEN 1 ELSE 0 END", new { pkid });
+            return exists ? DeleteResult.InUse : DeleteResult.NotFound;
         }
         catch (SqlException ex) when (ex.Number == ForeignKeyViolation)
         {
-            return DeleteResult.InUse; // still referenced by PartnerCourseGroup (or a course added since the check)
+            return DeleteResult.InUse; // still referenced by PartnerCourseGroup
         }
     }
 }

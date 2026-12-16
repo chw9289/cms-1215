@@ -19,13 +19,22 @@ public class AccessTokenService(ISysConfigRepository sysConfig)
     public const string UserNameClaim = "userName";
     public const string RoleClaim = "role";
 
+    /// <summary>
+    /// The user's PasswordUpdatedTime when the token was issued. A token whose stamp no longer matches the
+    /// database (the password was changed or reset since) is refused, so a password change ends other sessions.
+    /// </summary>
+    public const string PasswordStampClaim = "pwdStamp";
+
+    public static string PasswordStamp(DateTime? passwordUpdatedTime) => (passwordUpdatedTime?.Ticks ?? 0).ToString();
+
     /// <summary>HS256 needs a key of at least 256 bits.</summary>
     public const int MinKeyBytes = 32;
 
     public static readonly TimeSpan Lifetime = TimeSpan.FromHours(24);
 
     /// <summary>The signed JWT, or null when the signing key is missing or shorter than <see cref="MinKeyBytes"/>.</summary>
-    public async Task<string?> CreateTokenAsync(string userId, string userName, IEnumerable<string> roleIds)
+    public async Task<string?> CreateTokenAsync(
+        string userId, string userName, IEnumerable<string> roleIds, DateTime? passwordUpdatedTime)
     {
         var signingKey = await GetSigningKeyAsync();
         if (signingKey is null) return null;
@@ -36,6 +45,7 @@ public class AccessTokenService(ISysConfigRepository sysConfig)
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N")),
             new(UserIdClaim, userId),
             new(UserNameClaim, userName),
+            new(PasswordStampClaim, PasswordStamp(passwordUpdatedTime)),
         };
         claims.AddRange(roleIds
             .Where(r => !string.IsNullOrWhiteSpace(r))

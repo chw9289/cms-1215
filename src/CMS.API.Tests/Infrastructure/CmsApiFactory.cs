@@ -31,6 +31,7 @@ public class CmsApiFactory : WebApplicationFactory<Program>
     {
         Courses = new FakeCourseRepository(Partners, CourseGroups, PublishStatuses);
         AppRoles.RoleDeleted = Menu.RemoveRole; // FK_AppRoleMenuItem_AppRole ON DELETE CASCADE
+        AppRoles.IsActiveUser = AppUsers.IsActiveUser;  // Admin guard: the role's users must include an active one
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)

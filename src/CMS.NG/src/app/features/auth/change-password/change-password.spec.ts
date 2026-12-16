@@ -132,9 +132,11 @@ describe('ChangePassword', () => {
     const req = ctrl.expectOne(URL);
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({ currentPassword: 'S3cret!pw', newPassword: VALID, confirmPassword: VALID });
-    req.flush(null, { status: 204, statusText: 'No Content' });
+    const renewed = fakeLoginResponse({ userId: 'helen', roles: ['Editor'] });
+    req.flush(renewed); // the API revokes the old token and returns a new one
     fixture.detectChanges();
 
+    expect(TestBed.inject(AuthService).token()).toBe(renewed.accessToken);
     expect(fixture.componentInstance.form.getRawValue())
       .toEqual({ currentPassword: '', newPassword: '', confirmPassword: '' });
     expect(fixture.componentInstance.form.pristine).toBeTrue();

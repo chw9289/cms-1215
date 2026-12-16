@@ -45,7 +45,8 @@ public class AuthController(IAppUserRepository users, AccessTokenService tokens,
             || !HashEquals(credential.PasswordHash, suppliedHash))
             return InvalidCredentials();
 
-        var token = await tokens.CreateTokenAsync(credential.UserId, credential.UserName, credential.RoleIds);
+        var token = await tokens.CreateTokenAsync(
+            credential.UserId, credential.UserName, credential.RoleIds, credential.PasswordUpdatedTime);
         if (token is null)
             return Problem(SigningKeyMissing, statusCode: StatusCodes.Status500InternalServerError);
 
@@ -89,14 +90,15 @@ public class AuthController(IAppUserRepository users, AccessTokenService tokens,
     /// <see cref="PasswordPolicy"/>, and the confirmation must match. Any failure is a 400 validation problem
     /// keyed by the offending field, and nothing changes. A wrong current password is 400, not 401, so the
     /// client does not mistake it for an expired session and sign out. On success PasswordHash = SHA-256(new)
-    /// and PasswordUpdatedTime = now (UTC); 204. The current token stays valid.
+    /// and PasswordUpdatedTime = now (UTC), which ends every other session (their tokens carry the old password
+    /// stamp); 200 with a new <see cref="LoginResponse"/> so this session carries on.
     /// </summary>
     [HttpPost("change-password")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<LoginResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request)
+    public async Task<ActionResult<LoginResponse>> ChangePassword([FromBody] ChangePasswordRequest request)
     {
         var userId = User.FindFirst(AccessTokenService.UserIdClaim)?.Value;
         if (string.IsNullOrEmpty(userId)) return Unauthorized();
@@ -116,7 +118,13 @@ public class AuthController(IAppUserRepository users, AccessTokenService tokens,
 
         if (!await users.SetPasswordAsync(credential.UserId, DefaultPasswordHasher.ComputeHash(request.NewPassword!)))
             return NotFound();
-        return NoContent();
+
+        var updated = await users.GetCredentialAsync(credential.UserId);
+        if (updated is null) return NotFound();
+        var token = await tokens.CreateTokenAsync(updated.UserId, updated.UserName, updated.RoleIds, updated.PasswordUpdatedTime);
+        if (token is null)
+            return Problem(SigningKeyMissing, statusCode: StatusCodes.Status500InternalServerError);
+        return Ok(new LoginResponse { UserId = updated.UserId, UserName = updated.UserName, AccessToken = token });
     }
 
     /// <summary>
@@ -125,7 +133,7 @@ public class AuthController(IAppUserRepository users, AccessTokenService tokens,
     /// DB collation) to the default password: reads SysConfig appConfig.defaultPassword at request time, sets
     /// PasswordHash = SHA-256(defaultPassword) and PasswordUpdatedTime = now (UTC). Returns 204 with no body —
     /// no password or hash ever leaves the server. 400 missing UserId, 404 unknown user, 500 default password
-    /// not configured (nothing changes on any failure). The target's existing tokens stay valid.
+    /// not configured (nothing changes on any failure). The target's existing tokens stop working (their password stamp no longer matches).
     /// </summary>
     [HttpPost("reset-password")]
     [Authorize(Policy = AuthPolicies.Admin)]

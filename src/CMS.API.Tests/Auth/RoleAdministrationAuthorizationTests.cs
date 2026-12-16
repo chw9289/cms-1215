@@ -5,7 +5,7 @@ namespace CMS.API.Tests.Auth;
 
 /// <summary>
 /// /api/app-users and /api/app-roles assign roles, so they are Admin only: a non-Admin must not be able to give
-/// anyone (themselves included) the Admin role. Lookups stay open to every signed-in user.
+/// anyone (themselves included) the Admin role. Their lookups (account and role lists) are Admin only too.
 /// </summary>
 public class RoleAdministrationAuthorizationTests : IDisposable
 {
@@ -75,10 +75,20 @@ public class RoleAdministrationAuthorizationTests : IDisposable
     [Theory]
     [InlineData("/api/lookups/app-users")]
     [InlineData("/api/lookups/app-roles")]
-    public async Task Lookups_StayOpenToEverySignedInUser(string url)
+    public async Task UserAndRoleLookups_AreAdminOnly(string url)
+    {
+        using var editor = await _factory.CreateClientAsAsync("bob", "Editor");
+        using var admin = await _factory.CreateClientAsAsync("ann", "Admin");
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await editor.GetAsync(url)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync(url)).StatusCode);
+    }
+
+    [Fact]
+    public async Task OtherLookups_StayOpenToEverySignedInUser()
     {
         using var client = await _factory.CreateClientAsAsync("bob", "Editor");
 
-        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(url)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/lookups/course-groups")).StatusCode);
     }
 }

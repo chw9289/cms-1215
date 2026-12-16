@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { Confirmation, ConfirmationService, MessageService } from 'primeng/api';
 import { MenuService } from '@core/services/menu.service';
 import { clickPButton, provideTestingDefaults } from '@core/testing/test-providers';
@@ -261,6 +261,22 @@ describe('MenuEditor', () => {
 
       expect(service.reorderGroups).toHaveBeenCalledOnceWith([3, 1]);
       expectRefreshed();
+    });
+
+    it('move buttons stay disabled until the reloaded tree is shown, so a quick second click cannot use the old order', () => {
+      const reloaded = new Subject<MenuGroup[]>();
+      clickIn(rowFor('首頁'), 'move-down-btn'); // saved at once (of(undefined)); the tree reload is pending
+      service.getTree.and.returnValue(reloaded);
+      fixture.componentInstance['load']();
+      fixture.detectChanges();
+
+      expect(button('課程管理', 'move-up-btn').disabled).toBeTrue();
+      expect(button('合作廠商', 'move-up-btn').disabled).toBeTrue();
+
+      reloaded.next(tree());
+      reloaded.complete();
+      fixture.detectChanges();
+      expect(button('合作廠商', 'move-up-btn').disabled).toBeFalse();
     });
 
     it('上移 on an item saves that group\'s item order', () => {

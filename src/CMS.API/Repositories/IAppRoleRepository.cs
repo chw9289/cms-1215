@@ -10,6 +10,8 @@ public interface IAppRoleRepository
     Task<bool> RoleIdExistsAsync(string roleId);
     /// <summary>Throws <see cref="DuplicateKeyException"/> when the RoleId was taken meanwhile.</summary>
     Task<int> CreateAsync(AppRoleRequest request);
-    Task<bool> UpdateAsync(AppRoleRequest request);
+    /// <summary>Refused (<see cref="GuardedWrite.LastAdmin"/>, nothing saved) when it would leave the Admin role
+    /// with no active user.</summary>
+    Task<GuardedWrite> UpdateAsync(AppRoleRequest request);
     Task<bool> DeleteAsync(int pkid);
 }

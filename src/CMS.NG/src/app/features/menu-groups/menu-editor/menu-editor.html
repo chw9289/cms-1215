@@ -33,10 +33,10 @@
         </td>
         <td class="order-col">
           <p-button icon="pi pi-arrow-up" [text]="true" [rounded]="true" pTooltip="上移" ariaLabel="上移"
-                    data-testid="move-up-btn" [disabled]="isFirst(row) || moving()"
+                    data-testid="move-up-btn" [disabled]="isFirst(row) || busy()"
                     (onClick)="row.kind === 'group' ? moveGroup(row.group, -1) : moveItem(row.group, row.item, -1)" />
           <p-button icon="pi pi-arrow-down" [text]="true" [rounded]="true" pTooltip="下移" ariaLabel="下移"
-                    data-testid="move-down-btn" [disabled]="isLast(row) || moving()"
+                    data-testid="move-down-btn" [disabled]="isLast(row) || busy()"
                     (onClick)="row.kind === 'group' ? moveGroup(row.group, 1) : moveItem(row.group, row.item, 1)" />
         </td>
         <td class="actions-col">

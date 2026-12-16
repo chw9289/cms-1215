@@ -82,7 +82,7 @@ public class ChangePasswordTests : IDisposable
 
         var res = await PostAsync(Body());
 
-        Assert.Equal(HttpStatusCode.NoContent, res.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
         Assert.Equal(DefaultPasswordHasher.ComputeHash(NewPassword), HelenHash);
         // SHA-256("N3w-Passw0rd"), independently of the helper used above.
         Assert.Equal(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData("N3w-Passw0rd"u8)), HelenHash);
@@ -111,9 +111,42 @@ public class ChangePasswordTests : IDisposable
         var res = await PostAsync(Body());
 
         var text = await res.Content.ReadAsStringAsync();
-        Assert.Equal(string.Empty, text);
         Assert.DoesNotContain(HelenHash, text);
+        Assert.DoesNotContain(DefaultPasswordHasher.ComputeHash(NewPassword), text, StringComparison.OrdinalIgnoreCase);
     }
+
+    [Fact]
+    public async Task ChangePassword_ReturnsANewToken_ThatWorks_WhileOtherSessionsEnd()
+    {
+        var otherSession = await LoginAsHelenAsync();
+        var thisSession = await LoginAsHelenAsync();
+
+        var res = await PostAsync(Body(), thisSession);
+        var renewed = (await res.Content.ReadFromJsonAsync<LoginResponse>())!;
+
+        Assert.Equal("helen", renewed.UserId);
+        Assert.Equal(HttpStatusCode.OK, (await GetProfileProbeAsync(renewed.AccessToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await GetProfileProbeAsync(thisSession)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await GetProfileProbeAsync(otherSession)).StatusCode);
+    }
+
+    [Fact]
+    public async Task ResetPassword_EndsTheTargetsSessions()
+    {
+        var helen = await LoginAsHelenAsync();
+        _factory.UseKnownPassword("admin@example.com");
+        var admin = await _client.LoginAsync("admin@example.com");
+
+        var reset = await _client.SendAsync(HttpMethod.Post, "/api/auth/reset-password", admin, new { userId = "helen" });
+
+        Assert.Equal(HttpStatusCode.NoContent, reset.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await GetProfileProbeAsync(helen)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await GetProfileProbeAsync(admin)).StatusCode);
+    }
+
+    /// <summary>Any authenticated GET: is this token still accepted?</summary>
+    private Task<HttpResponseMessage> GetProfileProbeAsync(string token)
+        => _client.SendAsync(HttpMethod.Get, "/api/menu-groups/mine", token);
 
     [Theory]
     [InlineData("wrong-Passw0rd")]
@@ -146,7 +179,7 @@ public class ChangePasswordTests : IDisposable
     {
         var res = await PostAsync(new { userId = "jenny", pkid = 3, currentPassword = CurrentPassword, newPassword = NewPassword, confirmPassword = NewPassword });
 
-        Assert.Equal(HttpStatusCode.NoContent, res.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
         Assert.Equal(DefaultPasswordHasher.ComputeHash(NewPassword), HelenHash);
         Assert.Equal("seed-hash-3", _factory.AppUsers.GetPasswordHash(3));
     }
@@ -192,7 +225,7 @@ public class ChangePasswordTests : IDisposable
     {
         var res = await PostAsync(Body(next: newPassword));
 
-        Assert.Equal(HttpStatusCode.NoContent, res.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
         Assert.Equal(DefaultPasswordHasher.ComputeHash(newPassword), HelenHash);
     }
 

@@ -24,7 +24,7 @@ public class MenuGroupsControllerTests : IDisposable
     private async Task<List<UserMenuGroup>> MineAsync(string userId, params string[] roles)
     {
         using var client = await _factory.CreateClientAsAsync(userId, roles);
-        return (await client.GetFromJsonAsync<List<UserMenuGroup>>(MineUrl))!;
+        return (await client.GetFromJsonAsync<UserMenu>(MineUrl))!.Groups;
     }
 
     private static List<string> Routes(List<UserMenuGroup> menu) => [.. menu.SelectMany(g => g.Items).Select(i => i.Route)];
@@ -168,9 +168,9 @@ public class MenuGroupsControllerTests : IDisposable
         Menu.Grant("User", item);
         using var client = _factory.CreateClient();
         var token = await client.LoginAsync("bob");
-        var menu = await (await client.SendAsync(HttpMethod.Get, MineUrl, token)).Content.ReadFromJsonAsync<List<UserMenuGroup>>();
+        var menu = await (await client.SendAsync(HttpMethod.Get, MineUrl, token)).Content.ReadFromJsonAsync<UserMenu>();
 
-        var reports = Assert.Single(menu!, g => g.LabelEn == "Reports");
+        var reports = Assert.Single(menu!.Groups, g => g.LabelEn == "Reports");
         var sales = Assert.Single(reports.Items);
         Assert.Equal(("/sales-reports", (string?)null), (sales.Route, sales.Icon));
     }

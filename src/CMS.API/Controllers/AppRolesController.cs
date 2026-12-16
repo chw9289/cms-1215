@@ -51,13 +51,14 @@ public class AppRolesController(IAppRoleRepository repo, IAppUserRepository user
     [HttpPut]
     public async Task<IActionResult> Update([FromBody] AppRoleRequest request)
     {
-        var current = await repo.GetByIdAsync(request.Pkid);
-        if (current is null) return NotFound();
         if (await UnknownUsersAsync(request.UserIds) is { } unknown) return unknown;
-        if (IsAdminRole(current.RoleId) && !await AnyActiveAsync(request.UserIds))
-            return Conflict(new { message = AppUserMessages.LastAdmin });
-
-        return await repo.UpdateAsync(request) ? NoContent() : NotFound();
+        // The repository refuses, atomically, leaving the Admin role with no active user.
+        return await repo.UpdateAsync(request) switch
+        {
+            GuardedWrite.Done => NoContent(),
+            GuardedWrite.LastAdmin => Conflict(new { message = AppUserMessages.LastAdmin }),
+            _ => NotFound(),
+        };
     }
 
     [HttpDelete("{id:int}")]
@@ -73,13 +74,6 @@ public class AppRolesController(IAppRoleRepository repo, IAppUserRepository user
 
     private static bool IsAdminRole(string roleId)
         => string.Equals(roleId, AuthPolicies.AdminRole, StringComparison.OrdinalIgnoreCase);
-
-    private async Task<bool> AnyActiveAsync(IEnumerable<string> userIds)
-    {
-        var active = (await users.GetAllAsync()).Where(u => u.IsActive).Select(u => u.UserId)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return userIds.Any(active.Contains);
-    }
 
     private async Task<ActionResult?> UnknownUsersAsync(IEnumerable<string> userIds)
     {

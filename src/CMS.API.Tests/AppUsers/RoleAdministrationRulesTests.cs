@@ -60,6 +60,20 @@ public class RoleAdministrationRulesTests : IDisposable
     }
 
     [Fact]
+    public async Task TwoAdminsDemotingEachOtherAtOnce_OneIsRefused()
+    {
+        var results = await Task.WhenAll(
+            PutUserAsync(AdminPkid, "admin@example.com", true, "Editor"),
+            PutUserAsync(HelenPkid, "helen", true, "Editor"));
+
+        Assert.Equal([HttpStatusCode.NoContent, HttpStatusCode.Conflict], results.Select(r => r.StatusCode).Order());
+        var admins = 0;
+        foreach (var pkid in new[] { AdminPkid, HelenPkid })
+            if ((await _factory.AppUsers.GetByIdAsync(pkid))!.RoleIds.Contains("Admin")) admins++;
+        Assert.Equal(1, admins);
+    }
+
+    [Fact]
     public async Task TheLastActiveAdmin_MayStillBeRenamed()
     {
         await PutUserAsync(HelenPkid, "helen", true, "Editor");

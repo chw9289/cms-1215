@@ -154,24 +154,45 @@ describe('AuthService', () => {
     });
   });
 
+  describe('updateRoles()', () => {
+    it("replaces the signed-in user's roles (as the API now sees them), in memory only", () => {
+      const login = fakeLoginResponse({ userId: 'helen', roles: ['Admin'] });
+      sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(login));
+      const auth = create();
+
+      auth.updateRoles(['Editor']);
+
+      expect(auth.hasRole('Admin')).toBeFalse();
+      expect(auth.hasRole('editor')).toBeTrue();
+      expect(JSON.parse(sessionStorage.getItem(AUTH_STORAGE_KEY)!)).toEqual(login);
+    });
+
+    it('does nothing while signed out', () => {
+      const auth = create();
+      auth.updateRoles(['Admin']);
+      expect(auth.user()).toBeNull();
+    });
+  });
+
   describe('changePassword()', () => {
     const URL = `${environment.apiUrl}/auth/change-password`;
     const body = { currentPassword: 'S3cret!pw', newPassword: 'N3w-Passw0rd', confirmPassword: 'N3w-Passw0rd' };
 
-    it('POSTs only the three password fields and leaves the session as it is', () => {
-      const login = fakeLoginResponse({ userId: 'helen' });
-      sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(login));
+    it('POSTs only the three password fields and keeps the new token the API returns (the old one is revoked)', () => {
+      sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(fakeLoginResponse({ userId: 'helen' })));
       const auth = create();
+      const renewed = fakeLoginResponse({ userId: 'helen', roles: ['Admin'] });
       let done = false;
 
       auth.changePassword(body).subscribe({ complete: () => (done = true) });
       const req = ctrl.expectOne(URL);
       expect(req.request.method).toBe('POST');
       expect(req.request.body).toEqual(body);
-      req.flush(null, { status: 204, statusText: 'No Content' });
+      req.flush(renewed);
 
       expect(done).toBeTrue();
-      expect(JSON.parse(sessionStorage.getItem(AUTH_STORAGE_KEY)!)).toEqual(login);
+      expect(JSON.parse(sessionStorage.getItem(AUTH_STORAGE_KEY)!)).toEqual(renewed);
+      expect(auth.token()).toBe(renewed.accessToken);
       expect(auth.isAuthenticated()).toBeTrue();
     });
 

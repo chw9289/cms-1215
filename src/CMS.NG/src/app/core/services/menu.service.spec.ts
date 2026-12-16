@@ -16,12 +16,21 @@ describe('MenuService', () => {
   ];
 
   let user: ReturnType<typeof signal<AuthUser | null>>;
+
+  /** AuthService stand-in: roles can be replaced by the menu response, like the real updateRoles(). */
+  const auth = () => ({
+    user,
+    hasRole: (role: string) => user()?.roles.includes(role) ?? false,
+    updateRoles: (roles: string[]) => user.update((u) => (u ? { ...u, roles } : u)),
+  });
+  /** The /mine body: the API's view of the user's roles (default: unchanged since login) and their menu. */
+  const mine = (groups: UserMenuGroup[], roles?: string[]) => ({ roles: roles ?? user()?.roles ?? [], groups });
   let http: HttpTestingController;
 
   function create(initial: AuthUser | null): MenuService {
     user = signal<AuthUser | null>(initial);
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: AuthService, useValue: { user } }],
+      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: AuthService, useValue: auth() }],
     });
     http = TestBed.inject(HttpTestingController);
     const service = TestBed.inject(MenuService);
@@ -38,7 +47,7 @@ describe('MenuService', () => {
 
     const req = http.expectOne(MY_MENU_URL);
     expect(req.request.method).toBe('GET');
-    req.flush(menu);
+    req.flush(mine(menu));
 
     expect(service.groups()).toEqual(menu);
     expect(service.status()).toBe('loaded');
@@ -57,7 +66,7 @@ describe('MenuService', () => {
 
     user.set(fakeAuthUser());
     TestBed.tick();
-    http.expectOne(MY_MENU_URL).flush(menu);
+    http.expectOne(MY_MENU_URL).flush(mine(menu));
     expect(service.groups()).toEqual(menu);
 
     user.set(null);
@@ -68,7 +77,7 @@ describe('MenuService', () => {
 
   it('reloads when a different user signs in, but not when the same user is renamed', () => {
     const service = create(fakeAuthUser({ accessToken: 'token-a' }));
-    http.expectOne(MY_MENU_URL).flush(menu);
+    http.expectOne(MY_MENU_URL).flush(mine(menu));
 
     user.update((u) => ({ ...u!, userName: 'Renamed' }));
     TestBed.tick();
@@ -76,7 +85,7 @@ describe('MenuService', () => {
 
     user.set(fakeAuthUser({ userId: 'bob', accessToken: 'token-b' }));
     TestBed.tick();
-    http.expectOne(MY_MENU_URL).flush([]);
+    http.expectOne(MY_MENU_URL).flush(mine([]));
     expect(service.groups()).toEqual([]);
   });
 
@@ -91,11 +100,11 @@ describe('MenuService', () => {
 
   it('reload() fetches again and replaces the menu', () => {
     const service = create(fakeAuthUser());
-    http.expectOne(MY_MENU_URL).flush([]);
+    http.expectOne(MY_MENU_URL).flush(mine([]));
 
     service.reload();
     expect(service.status()).toBe('loading');
-    http.expectOne(MY_MENU_URL).flush(menu);
+    http.expectOne(MY_MENU_URL).flush(mine(menu));
 
     expect(service.groups()).toEqual(menu);
     expect(service.status()).toBe('loaded');
@@ -108,14 +117,14 @@ describe('MenuService', () => {
     service.reload();
 
     expect(first.cancelled).toBeTrue();
-    http.expectOne(MY_MENU_URL).flush(menu);
+    http.expectOne(MY_MENU_URL).flush(mine(menu));
     expect(service.groups()).toEqual(menu);
   });
 
 it('whenSettled() starts the load if the sign-in effect has not run yet, without a second request later', async () => {
     user = signal<AuthUser | null>(fakeAuthUser());
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: AuthService, useValue: { user } }],
+      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: AuthService, useValue: auth() }],
     });
     http = TestBed.inject(HttpTestingController);
     const service = TestBed.inject(MenuService);
@@ -124,7 +133,7 @@ it('whenSettled() starts the load if the sign-in effect has not run yet, without
     const done = service.whenSettled().then(() => (settled = true));
     await Promise.resolve();
     expect(settled).toBeFalse();
-    http.expectOne(MY_MENU_URL).flush(menu);
+    http.expectOne(MY_MENU_URL).flush(mine(menu));
     await done;
 
     expect(service.status()).toBe('loaded');
@@ -147,7 +156,7 @@ it('whenSettled() starts the load if the sign-in effect has not run yet, without
 
     user.set(fakeAuthUser());
     TestBed.tick();
-    http.expectOne(MY_MENU_URL).flush(menu);
+    http.expectOne(MY_MENU_URL).flush(mine(menu));
     await service.whenSettled();
     http.expectNone(MY_MENU_URL);
   });
@@ -167,7 +176,7 @@ it('whenSettled() starts the load if the sign-in effect has not run yet, without
   it("landingUrl() is the first item's route, or /profile for an empty menu", () => {
     const service = create(fakeAuthUser());
     expect(service.landingUrl()).toBe('/profile');
-    http.expectOne(MY_MENU_URL).flush(menu);
+    http.expectOne(MY_MENU_URL).flush(mine(menu));
     expect(service.landingUrl()).toBe('/courses');
   });
 
@@ -179,20 +188,42 @@ it('whenSettled() starts the load if the sign-in effect has not run yet, without
         provideRouter([{ path: 'menu-groups', data: { requiredRole: 'Admin' }, children: [] }, { path: 'courses', children: [] }]),
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: AuthService, useValue: { user, hasRole } },
+        { provide: AuthService, useValue: { ...auth(), hasRole } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
     const service = TestBed.inject(MenuService);
     TestBed.tick();
 
-    http.expectOne(MY_MENU_URL).flush([
+    http.expectOne(MY_MENU_URL).flush(mine([
       { pkid: 2, labelZh: '系統管理', labelEn: 'Admin', icon: null, items: [{ pkid: 8, labelZh: '選單管理', labelEn: 'Menu', route: '/menu-groups', icon: null }] },
       ...menu,
-    ]);
+    ]));
 
     expect(service.groups()).toEqual(menu);
     expect(service.landingUrl()).toBe('/courses');
+  });
+
+  it('takes the roles the API reports (a promotion or demotion since login) before filtering the menu', () => {
+    user = signal<AuthUser | null>(fakeAuthUser({ roles: ['Editor'] }));
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: 'menu-groups', data: { requiredRole: 'Admin' }, children: [] }]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: AuthService, useValue: auth() },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    const service = TestBed.inject(MenuService);
+    TestBed.tick();
+
+    const adminGroup: UserMenuGroup = { pkid: 2, labelZh: '系統管理', labelEn: 'Admin', icon: null,
+      items: [{ pkid: 8, labelZh: '選單管理', labelEn: 'Menu', route: '/menu-groups', icon: null }] };
+    http.expectOne(MY_MENU_URL).flush(mine([adminGroup], ['Editor', 'Admin'])); // promoted since login
+
+    expect(user()!.roles).toEqual(['Editor', 'Admin']);
+    expect(service.groups()).toEqual([adminGroup]);
   });
 
   it('menuLabel() shows Chinese then English', () => {

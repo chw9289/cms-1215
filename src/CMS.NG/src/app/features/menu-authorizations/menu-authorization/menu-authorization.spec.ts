@@ -198,6 +198,25 @@ describe('MenuAuthorization', () => {
     expect(saveButton().disabled).toBeTrue();
   });
 
+  it('the role picker is disabled while saving, and a save that ends after a role change never counts for the new role', async () => {
+    const reply = new Subject<void>();
+    grants.saveGrants.and.returnValue(reply);
+    await pickRole(2);
+    await click(box(itemRow('/app-roles'), 'item-checkbox'));
+    clickPButton(el, 'save-btn');
+    fixture.detectChanges();
+
+    expect(el.querySelector('[data-testid="role-select"] .p-disabled, [data-testid="role-select"].p-disabled')).not.toBeNull();
+
+    await pickRole(3); // e.g. programmatically, despite the disabled picker
+    reply.next();
+    reply.complete();
+    fixture.detectChanges();
+
+    expect(checkedRoutes()).toEqual([]); // role 3's own grants (none)
+    expect(el.querySelector('[data-testid="unsaved"]')).toBeNull(); // role 2's save did not become role 3's baseline
+  });
+
   it('switching roles while grants load ignores the late answer', async () => {
     const late = new Subject<number[]>();
     grants.getGrants.and.callFake((pkid) => (pkid === 2 ? late : of([2])));

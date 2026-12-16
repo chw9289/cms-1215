@@ -15,7 +15,7 @@
     <label for="role">角色</label>
     <p-select inputId="role" [options]="roleOptions()" optionLabel="label" optionValue="value" [filter]="true"
               placeholder="選擇角色" [ngModel]="rolePkid()" (ngModelChange)="selectRole($event)"
-              [disabled]="loading()" appendTo="body" [fluid]="true" data-testid="role-select" />
+              [disabled]="loading() || saving()" appendTo="body" [fluid]="true" data-testid="role-select" />
     <small class="hint">勾選此角色可以看到的選單項目。儲存後，該角色的使用者重新整理頁面即生效。</small>
   </div>
 

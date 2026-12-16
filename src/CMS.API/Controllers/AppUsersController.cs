@@ -61,34 +61,20 @@ public class AppUsersController(IAppUserRepository repo, IAppRoleRepository role
     public async Task<IActionResult> Update([FromBody] AppUserRequest request)
     {
         request.UserName = request.UserName.Trim();
-        var current = await repo.GetByIdAsync(request.Pkid);
-        if (current is null) return NotFound();
         if (await UnknownRolesAsync(request.RoleIds) is { } unknown) return unknown;
-        if (IsActiveAdmin(current.IsActive, current.RoleIds) && !IsActiveAdmin(request.IsActive, request.RoleIds)
-            && await IsLastActiveAdminAsync(current.UserId))
-            return Conflict(new { message = AppUserMessages.LastAdmin });
-
-        return await repo.UpdateAsync(request) ? NoContent() : NotFound();
+        return ToResult(await repo.UpdateAsync(request));
     }
 
     [HttpDelete("{id:int}")]
-    public async Task<IActionResult> Delete(int id)
+    public async Task<IActionResult> Delete(int id) => ToResult(await repo.DeleteAsync(id));
+
+    /// <summary>The repository refuses, atomically, any write that would leave no active Admin.</summary>
+    private IActionResult ToResult(GuardedWrite result) => result switch
     {
-        var current = await repo.GetByIdAsync(id);
-        if (current is null) return NotFound();
-        if (IsActiveAdmin(current.IsActive, current.RoleIds) && await IsLastActiveAdminAsync(current.UserId))
-            return Conflict(new { message = AppUserMessages.LastAdmin });
-
-        return await repo.DeleteAsync(id) ? NoContent() : NotFound();
-    }
-
-    private static bool IsActiveAdmin(bool isActive, IEnumerable<string> roleIds)
-        => isActive && roleIds.Contains(AuthPolicies.AdminRole, StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>Someone must stay able to administer roles: refuse removing the last active Admin.</summary>
-    private async Task<bool> IsLastActiveAdminAsync(string userId)
-        => (await repo.GetActiveUserIdsInRoleAsync(AuthPolicies.AdminRole))
-            .All(u => string.Equals(u, userId, StringComparison.OrdinalIgnoreCase));
+        GuardedWrite.Done => NoContent(),
+        GuardedWrite.LastAdmin => Conflict(new { message = AppUserMessages.LastAdmin }),
+        _ => NotFound(),
+    };
 
     private async Task<ActionResult?> UnknownRolesAsync(IEnumerable<string> roleIds)
     {

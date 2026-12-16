@@ -1,5 +1,7 @@
 using CMS.API.Models;
 using CMS.API.Repositories;
+using CMS.API.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CMS.API.Controllers;
@@ -8,11 +10,14 @@ namespace CMS.API.Controllers;
 [Route("api/lookups")]
 public class LookupsController(ILookupRepository repo) : ControllerBase
 {
+    /// <summary>Admin only, like the 角色 / 使用者 pages that use it: account names are not for every user.</summary>
     [HttpGet("app-users")]
+    [Authorize(Policy = AuthPolicies.Admin)]
     public async Task<ActionResult<IEnumerable<AppUserLookup>>> AppUsers()
         => Ok(await repo.GetAppUsersAsync());
 
     [HttpGet("app-roles")]
+    [Authorize(Policy = AuthPolicies.Admin)]
     public async Task<ActionResult<IEnumerable<AppRoleLookup>>> AppRoles()
         => Ok(await repo.GetAppRolesAsync());
 

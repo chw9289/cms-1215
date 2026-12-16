@@ -207,6 +207,12 @@ export class MenuEditor implements OnInit {
     return row.kind === 'group' ? this.tree().at(-1) === row.group : row.group.items.at(-1) === row.item;
   }
 
+  /**
+   * Move buttons stay disabled from the click until the reloaded tree is shown (`moving` until the PUT
+   * returns, then `loading` until the tree reloads): a click in between would build its order from the old tree.
+   */
+  protected readonly busy = computed(() => this.moving() || this.loading());
+
   private saveOrder(call: Observable<void>): void {
     this.moving.set(true);
     call.subscribe({

@@ -11,6 +11,7 @@ namespace CMS.API.Services;
 /// (only when a Bearer header is present), so rotating the key in the database revokes older tokens at once.
 /// Each valid token is then checked against the database: a deleted or deactivated user is refused (401), and the
 /// role claims are replaced by the user's current roles, so demoting or promoting a user takes effect at once.
+/// A token issued before the user's last password change or reset is refused too.
 /// </summary>
 public static class JwtBearerSetup
 {
@@ -62,6 +63,12 @@ public static class JwtBearerSetup
         if (identity is null || user is null || !user.IsActive)
         {
             context.Fail("The user no longer exists or is inactive.");
+            return;
+        }
+        if (identity.FindFirst(AccessTokenService.PasswordStampClaim)?.Value
+            != AccessTokenService.PasswordStamp(user.PasswordUpdatedTime))
+        {
+            context.Fail("The password has changed since this token was issued.");
             return;
         }
 

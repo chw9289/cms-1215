@@ -20,6 +20,12 @@ export interface UserMenuItem {
   icon: string | null;
 }
 
+/** GET /menu-groups/mine: the user's current roles (read by the API on this request) and their menu. */
+export interface UserMenu {
+  roles: string[];
+  groups: UserMenuGroup[];
+}
+
 /** A menu group with the items the signed-in user may see (never empty). */
 export interface UserMenuGroup {
   pkid: number;
@@ -93,8 +99,9 @@ export class MenuService {
     this.request?.unsubscribe();
     this.loadedFor = this.auth.user()?.accessToken ?? null;
     this._status.set('loading');
-    this.request = this.http.get<UserMenuGroup[]>(MY_MENU_URL).subscribe({
-      next: (groups) => {
+    this.request = this.http.get<UserMenu>(MY_MENU_URL).subscribe({
+      next: ({ roles, groups }) => {
+        this.auth.updateRoles(roles); // before openable(): it checks roles
         this._groups.set(this.openable(groups));
         this.settle('loaded');
       },
