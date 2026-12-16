@@ -12,6 +12,8 @@ public static class MenuMessages
     public const string RouteFormat = "路徑須為 / 開頭的單一路徑，例如 /courses";
     public const string TooLong = "{0} 長度不可超過 {1} 個字元";
     public const string GroupNotFound = "選單群組不存在";
+    public const string GroupOrderMismatch = "排序清單須列出每個選單群組各一次";
+    public const string ItemOrderMismatch = "排序清單須列出此群組的每個選單項目各一次";
 
     public static string RouteExists(string route) => $"路徑 '{route}' 已存在";
 

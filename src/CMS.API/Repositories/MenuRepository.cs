@@ -124,4 +124,22 @@ public class MenuRepository(IDbConnectionFactory db) : IMenuRepository
         using var conn = db.CreateConnection();
         return await conn.ExecuteAsync("DELETE FROM MenuItem WHERE pkid = @pkid", new { pkid }) > 0;
     }
+
+    // ---------- Order ----------
+
+    public Task SetGroupOrderAsync(IReadOnlyList<int> groupPkids)
+        => SetOrderAsync("UPDATE MenuGroup SET DisplayOrder = @order WHERE pkid = @pkid", groupPkids, groupPkid: 0);
+
+    public Task SetItemOrderAsync(int groupPkid, IReadOnlyList<int> itemPkids)
+        => SetOrderAsync(
+            "UPDATE MenuItem SET DisplayOrder = @order WHERE pkid = @pkid AND MenuGroup_pkid = @groupPkid", itemPkids, groupPkid);
+
+    private async Task SetOrderAsync(string sql, IReadOnlyList<int> pkids, int groupPkid)
+    {
+        using var conn = db.CreateConnection();
+        conn.Open();
+        using var tx = conn.BeginTransaction();
+        await conn.ExecuteAsync(sql, pkids.Select((pkid, i) => new { pkid, order = i + 1, groupPkid }), tx);
+        tx.Commit();
+    }
 }

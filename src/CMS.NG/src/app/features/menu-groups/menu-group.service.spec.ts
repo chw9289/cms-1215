@@ -66,6 +66,16 @@ describe('MenuGroupService', () => {
     expectCall('DELETE', `${items}/9`);
   });
 
+  it('reorderGroups() PUTs the full ordered pkid list to /menu-groups/order', () => {
+    service.reorderGroups([3, 1, 2]).subscribe();
+    expectCall('PUT', `${groups}/order`, [3, 1, 2]);
+  });
+
+  it('reorderItems() PUTs the ordered item pkids to /menu-groups/{pkid}/item-order', () => {
+    service.reorderItems(3, [7, 5, 6]).subscribe();
+    expectCall('PUT', `${groups}/3/item-order`, [7, 5, 6]);
+  });
+
   it('ROUTE_PATTERN accepts one segment with a leading slash only', () => {
     for (const ok of ['/x', '/courses', '/Sales_Reports-2']) expect(ROUTE_PATTERN.test(ok)).withContext(ok).toBeTrue();
     for (const bad of ['courses', '/', '/a/b', '/a?b=1', '/課程', '/a b'])

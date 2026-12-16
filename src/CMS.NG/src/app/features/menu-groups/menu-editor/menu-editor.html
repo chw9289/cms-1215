@@ -13,6 +13,7 @@
         <th>路徑</th>
         <th>圖示</th>
         <th class="status-col">狀態</th>
+        <th class="order-col">排序</th>
         <th class="actions-col"></th>
       </tr>
     </ng-template>
@@ -30,6 +31,14 @@
         <td class="status-col">
           <p-tag [value]="entry.isActive ? '啟用' : '停用'" [severity]="entry.isActive ? 'success' : 'secondary'" />
         </td>
+        <td class="order-col">
+          <p-button icon="pi pi-arrow-up" [text]="true" [rounded]="true" pTooltip="上移" ariaLabel="上移"
+                    data-testid="move-up-btn" [disabled]="isFirst(row) || moving()"
+                    (onClick)="row.kind === 'group' ? moveGroup(row.group, -1) : moveItem(row.group, row.item, -1)" />
+          <p-button icon="pi pi-arrow-down" [text]="true" [rounded]="true" pTooltip="下移" ariaLabel="下移"
+                    data-testid="move-down-btn" [disabled]="isLast(row) || moving()"
+                    (onClick)="row.kind === 'group' ? moveGroup(row.group, 1) : moveItem(row.group, row.item, 1)" />
+        </td>
         <td class="actions-col">
           @if (row.kind === 'group') {
             <p-button icon="pi pi-plus" [text]="true" [rounded]="true" pTooltip="新增項目" ariaLabel="新增項目"
@@ -46,7 +55,7 @@
       </tr>
     </ng-template>
     <ng-template #emptymessage>
-      <tr><td colspan="5">尚無選單</td></tr>
+      <tr><td colspan="6">尚無選單</td></tr>
     </ng-template>
   </p-treetable>
 </section>

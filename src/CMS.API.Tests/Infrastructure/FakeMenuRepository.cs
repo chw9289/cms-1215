@@ -232,4 +232,19 @@ public class FakeMenuRepository : IMenuRepository
         Pkid = i.Pkid, MenuGroupPkid = i.MenuGroupPkid, LabelZh = i.LabelZh, LabelEn = i.LabelEn,
         Route = i.Route, Icon = i.Icon, DisplayOrder = i.DisplayOrder, IsActive = i.IsActive,
     };
+
+    public Task SetGroupOrderAsync(IReadOnlyList<int> groupPkids)
+    {
+        lock (_lock)
+            for (var i = 0; i < groupPkids.Count; i++) _groups.Single(g => g.Pkid == groupPkids[i]).DisplayOrder = i + 1;
+        return Task.CompletedTask;
+    }
+
+    public Task SetItemOrderAsync(int groupPkid, IReadOnlyList<int> itemPkids)
+    {
+        lock (_lock)
+            for (var i = 0; i < itemPkids.Count; i++)
+                _items.Single(x => x.Pkid == itemPkids[i] && x.MenuGroupPkid == groupPkid).DisplayOrder = i + 1;
+        return Task.CompletedTask;
+    }
 }

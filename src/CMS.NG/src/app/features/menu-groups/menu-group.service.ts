@@ -41,4 +41,14 @@ export class MenuGroupService {
   deleteItem(pkid: number): Observable<void> {
     return this.http.delete<void>(`${this.itemsUrl}/${pkid}`);
   }
+
+  /** New order of all groups: every group pkid exactly once (400 otherwise). */
+  reorderGroups(groupPkids: number[]): Observable<void> {
+    return this.http.put<void>(`${this.groupsUrl}/order`, groupPkids);
+  }
+
+  /** New order of one group's items: each of its item pkids exactly once (400 otherwise). */
+  reorderItems(groupPkid: number, itemPkids: number[]): Observable<void> {
+    return this.http.put<void>(`${this.groupsUrl}/${groupPkid}/item-order`, itemPkids);
+  }
 }

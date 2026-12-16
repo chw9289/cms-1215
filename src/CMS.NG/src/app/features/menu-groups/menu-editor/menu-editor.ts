@@ -21,6 +21,16 @@ export type MenuRow = { kind: 'group'; group: MenuGroup } | { kind: 'item'; grou
 /** What the dialog is editing; pkid null = creating. */
 type Editing = { kind: 'group' | 'item'; pkid: number | null };
 
+/** `pkids` with `pkid` swapped one place up (-1) or down (+1); null when it is already at that end. */
+export function moved(pkids: number[], pkid: number, delta: -1 | 1): number[] | null {
+  const from = pkids.indexOf(pkid);
+  const to = from + delta;
+  if (from < 0 || to < 0 || to >= pkids.length) return null;
+  const order = [...pkids];
+  [order[from], order[to]] = [order[to], order[from]];
+  return order;
+}
+
 /** Required, and not just whitespace (the API trims). */
 export function notBlank(c: AbstractControl<string>): ValidationErrors | null {
   return (c.value ?? '').trim() ? null : { required: true };
@@ -171,6 +181,40 @@ export class MenuEditor implements OnInit {
           this.messages.add({ severity: 'success', summary: '已刪除', detail: menuLabel(entry) });
           this.changed();
         }),
+    });
+  }
+
+  /** True while a reorder is being saved: the up / down buttons wait for it. */
+  protected readonly moving = signal(false);
+
+  /** Moves a group (delta -1 = up, +1 = down) and saves the whole group order. */
+  protected moveGroup(group: MenuGroup, delta: -1 | 1): void {
+    const order = moved(this.tree().map((g) => g.pkid), group.pkid, delta);
+    if (order) this.saveOrder(this.service.reorderGroups(order));
+  }
+
+  /** Moves an item within its group (delta -1 = up, +1 = down) and saves that group's item order. */
+  protected moveItem(group: MenuGroup, item: MenuItem, delta: -1 | 1): void {
+    const order = moved(group.items.map((i) => i.pkid), item.pkid, delta);
+    if (order) this.saveOrder(this.service.reorderItems(group.pkid, order));
+  }
+
+  protected isFirst(row: MenuRow): boolean {
+    return row.kind === 'group' ? this.tree()[0] === row.group : row.group.items[0] === row.item;
+  }
+
+  protected isLast(row: MenuRow): boolean {
+    return row.kind === 'group' ? this.tree().at(-1) === row.group : row.group.items.at(-1) === row.item;
+  }
+
+  private saveOrder(call: Observable<void>): void {
+    this.moving.set(true);
+    call.subscribe({
+      next: () => {
+        this.moving.set(false);
+        this.changed();
+      },
+      error: () => this.moving.set(false),
     });
   }
 

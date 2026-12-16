@@ -6,7 +6,7 @@ import { MenuService } from '@core/services/menu.service';
 import { clickPButton, provideTestingDefaults } from '@core/testing/test-providers';
 import { MenuGroup } from '../menu-group.model';
 import { MenuGroupService } from '../menu-group.service';
-import { MenuEditor } from './menu-editor';
+import { MenuEditor, moved } from './menu-editor';
 
 describe('MenuEditor', () => {
   const tree = (): MenuGroup[] => [
@@ -60,7 +60,10 @@ describe('MenuEditor', () => {
   beforeEach(async () => {
     service = jasmine.createSpyObj<MenuGroupService>('MenuGroupService', [
       'getTree', 'createGroup', 'updateGroup', 'deleteGroup', 'createItem', 'updateItem', 'deleteItem',
+      'reorderGroups', 'reorderItems',
     ]);
+    service.reorderGroups.and.returnValue(of(undefined));
+    service.reorderItems.and.returnValue(of(undefined));
     service.getTree.and.callFake(() => of(tree()));
     service.createGroup.and.returnValue(of(tree()[0]));
     service.updateGroup.and.returnValue(of(undefined));
@@ -246,6 +249,52 @@ describe('MenuEditor', () => {
       expect(confirm.calls.mostRecent().args[0].message).toContain('授權');
       expect(service.deleteItem).toHaveBeenCalledOnceWith(6);
       expectRefreshed();
+    });
+  });
+
+  describe('reorder', () => {
+    const button = (label: string, testId: string) =>
+      rowFor(label).querySelector<HTMLButtonElement>(`[data-testid="${testId}"] button`)!;
+
+    it('下移 on a group saves the full group order and refreshes', () => {
+      clickIn(rowFor('首頁'), 'move-down-btn');
+
+      expect(service.reorderGroups).toHaveBeenCalledOnceWith([3, 1]);
+      expectRefreshed();
+    });
+
+    it('上移 on an item saves that group\'s item order', () => {
+      clickIn(rowFor('合作廠商'), 'move-up-btn');
+
+      expect(service.reorderItems).toHaveBeenCalledOnceWith(3, [6, 5]);
+      expectRefreshed();
+    });
+
+    it('the first entry cannot move up and the last cannot move down (groups and items alike)', () => {
+      expect(button('首頁', 'move-up-btn').disabled).toBeTrue();
+      expect(button('首頁', 'move-down-btn').disabled).toBeFalse();
+      expect(button('課程管理', 'move-down-btn').disabled).toBeTrue();
+      expect(button('課程 Course', 'move-up-btn').disabled).toBeTrue();
+      expect(button('合作廠商', 'move-down-btn').disabled).toBeTrue();
+      expect(button('上稿作業', 'move-up-btn').disabled).toBeTrue();
+      expect(button('上稿作業', 'move-down-btn').disabled).toBeTrue();
+    });
+
+    it('a failed reorder (e.g. 400) does not refresh, and the buttons work again', () => {
+      service.reorderGroups.and.returnValue(throwError(() => new HttpErrorResponse({ status: 400 })));
+
+      clickIn(rowFor('首頁'), 'move-down-btn');
+
+      expect(menu.reload).not.toHaveBeenCalled();
+      expect(button('首頁', 'move-down-btn').disabled).toBeFalse();
+    });
+
+    it('moved() swaps with the neighbour, or returns null at the ends', () => {
+      expect(moved([1, 2, 3], 2, -1)).toEqual([2, 1, 3]);
+      expect(moved([1, 2, 3], 2, 1)).toEqual([1, 3, 2]);
+      expect(moved([1, 2, 3], 1, -1)).toBeNull();
+      expect(moved([1, 2, 3], 3, 1)).toBeNull();
+      expect(moved([1, 2, 3], 9, 1)).toBeNull();
     });
   });
 

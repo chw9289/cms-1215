@@ -42,4 +42,12 @@ public interface IMenuRepository
 
     /// <summary>Deletes the item and its menu grants; false when missing.</summary>
     Task<bool> DeleteItemAsync(int pkid);
+
+    // ---------- Order ----------
+
+    /// <summary>Sets every group's DisplayOrder to its 1-based position in <paramref name="groupPkids"/>, in one transaction.</summary>
+    Task SetGroupOrderAsync(IReadOnlyList<int> groupPkids);
+
+    /// <summary>Sets the DisplayOrder of the group's items to their 1-based position in <paramref name="itemPkids"/>, in one transaction.</summary>
+    Task SetItemOrderAsync(int groupPkid, IReadOnlyList<int> itemPkids);
 }
