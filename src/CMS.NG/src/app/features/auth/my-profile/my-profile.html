@@ -1,0 +1,41 @@
+<form [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <header class="page-header">
+    <div class="title"><h1>個人資料</h1></div>
+    <div class="actions">
+      <p-button label="還原" icon="pi pi-undo" severity="secondary" data-testid="revert-btn"
+                [disabled]="form.pristine || saving()" (onClick)="revert()" />
+      <p-button label="儲存" icon="pi pi-check" severity="success" type="submit" data-testid="save-btn"
+                [loading]="saving()" [disabled]="form.pristine" />
+    </div>
+  </header>
+
+  @if (auth.user(); as user) {
+    <section class="page-card">
+      <h2>使用者資料</h2>
+      <dl class="detail-grid">
+        <dt>使用者帳號</dt><dd data-testid="userId">{{ user.userId }}</dd>
+      </dl>
+
+      <div class="form-field">
+        <label for="userName">使用者名稱<span class="required">*</span></label>
+        <input pInputText id="userName" formControlName="userName" maxlength="200" placeholder="請輸入使用者名稱"
+               [class.ng-invalid]="isInvalid()" [class.ng-dirty]="isInvalid()" />
+        @if (isInvalid()) {
+          <small class="error" data-testid="userName-error">請輸入使用者名稱</small>
+        }
+      </div>
+    </section>
+
+    <section class="page-card">
+      <h2>角色 <span class="muted">({{ user.roles.length }})</span></h2>
+      <small class="hint">角色由系統管理員指派，無法在此修改</small>
+      <div>
+        @for (role of user.roles; track role) {
+          <p-chip [label]="role" icon="pi pi-id-card" data-testid="role-chip" />
+        } @empty {
+          <span class="muted" data-testid="no-roles">尚未指派角色</span>
+        }
+      </div>
+    </section>
+  }
+</form>

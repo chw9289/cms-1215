@@ -137,6 +137,18 @@ public class FakeAppUserRepository : IAppUserRepository
         }
     }
 
+    public Task<bool> UpdateUserNameAsync(string userId, string userName)
+    {
+        lock (_lock)
+        {
+            // Case-insensitive like the default SQL Server collation.
+            var u = _rows.FirstOrDefault(r => string.Equals(r.User.UserId, userId, StringComparison.OrdinalIgnoreCase))?.User;
+            if (u is null) return Task.FromResult(false);
+            u.UserName = userName;
+            return Task.FromResult(true);
+        }
+    }
+
     public Task<bool> DeleteAsync(int pkid)
     {
         lock (_lock)

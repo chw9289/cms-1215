@@ -172,6 +172,12 @@ const protectedRoutes: Routes = [
         (m) => m.FeaturedPromoItemList,
       ),
   },
+  {
+    // The signed-in user's own profile (every role).
+    path: 'profile',
+    title: '個人資料 My Profile',
+    loadComponent: () => import('@features/auth/my-profile/my-profile').then((m) => m.MyProfile),
+  },
   { path: '**', redirectTo: 'featured-promo-items' },
 ];
 

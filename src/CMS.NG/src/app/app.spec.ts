@@ -82,6 +82,32 @@ describe('App', () => {
     expect(panel?.textContent).toContain('helen');
   });
 
+  it('links the user panel to My Profile, also when the sidebar is collapsed', () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const link = () => el.querySelector<HTMLAnchorElement>('[data-testid="my-profile-link"]');
+
+    expect(link()?.getAttribute('href')).toBe('/profile');
+    expect(link()?.textContent).toContain('Helen Lin');
+
+    el.querySelector<HTMLButtonElement>('.brand .icon-btn')!.click();
+    fixture.detectChanges();
+    expect(link()?.getAttribute('href')).toBe('/profile');
+    expect(el.querySelector('[data-testid="current-user"]')).toBeNull();
+  });
+
+  it('shows the new name when the signed-in user is renamed', () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    user.update((u) => ({ ...u!, userName: 'Helen Wang' }));
+    fixture.detectChanges();
+
+    expect(el.querySelector('[data-testid="current-user"] .user-name')?.textContent?.trim()).toBe('Helen Wang');
+  });
+
   it('logout signs out and goes to /login', () => {
     const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
     const fixture = TestBed.createComponent(App);

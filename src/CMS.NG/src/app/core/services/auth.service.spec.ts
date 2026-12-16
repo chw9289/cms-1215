@@ -109,6 +109,51 @@ describe('AuthService', () => {
     expect(sessionStorage.length).toBe(0);
   });
 
+  describe('updateProfile()', () => {
+    it('PUTs only userName, then updates the user and session storage, keeping id, roles and token', () => {
+      const login = fakeLoginResponse({ userId: 'helen', userName: 'Helen Lin', roles: ['Admin', 'Editor'] });
+      sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(login));
+      const auth = create();
+      let result: AuthUser | undefined;
+
+      auth.updateProfile('Helen Wang').subscribe((u) => (result = u));
+      const req = ctrl.expectOne(`${environment.apiUrl}/auth/profile`);
+      expect(req.request.method).toBe('PUT');
+      expect(req.request.body).toEqual({ userName: 'Helen Wang' });
+      req.flush({ userId: 'helen', userName: 'Helen Wang' });
+
+      expect(result?.userName).toBe('Helen Wang');
+      expect(auth.user()).toEqual(jasmine.objectContaining({
+        userId: 'helen', userName: 'Helen Wang', roles: ['Admin', 'Editor'], accessToken: login.accessToken,
+      }));
+      expect(JSON.parse(sessionStorage.getItem(AUTH_STORAGE_KEY)!)).toEqual({ ...login, userName: 'Helen Wang' });
+      expect(auth.isAuthenticated()).toBeTrue();
+    });
+
+    it('survives a reload: the restored session carries the new name', () => {
+      sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(fakeLoginResponse({ userName: 'Helen Lin' })));
+      create().updateProfile('Helen Wang').subscribe();
+      ctrl.expectOne(`${environment.apiUrl}/auth/profile`).flush({ userId: 'helen', userName: 'Helen Wang' });
+
+      TestBed.resetTestingModule();
+      expect(create().user()?.userName).toBe('Helen Wang');
+    });
+
+    it('leaves the user and storage untouched when the API rejects the name', () => {
+      const login = fakeLoginResponse({ userName: 'Helen Lin' });
+      sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(login));
+      const auth = create();
+      let error: HttpErrorResponse | undefined;
+
+      auth.updateProfile(' ').subscribe({ error: (e) => (error = e) });
+      ctrl.expectOne(`${environment.apiUrl}/auth/profile`).flush({}, { status: 400, statusText: 'Bad Request' });
+
+      expect(error?.status).toBe(400);
+      expect(auth.user()?.userName).toBe('Helen Lin');
+      expect(JSON.parse(sessionStorage.getItem(AUTH_STORAGE_KEY)!)).toEqual(login);
+    });
+  });
+
   it('isAuthenticated() turns false when the stored token is removed from session storage', () => {
     sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(fakeLoginResponse()));
     const auth = create();

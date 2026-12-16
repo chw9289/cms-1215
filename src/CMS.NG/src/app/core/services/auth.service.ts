@@ -10,6 +10,12 @@ export interface LoginResponse {
   accessToken: string;
 }
 
+/** PUT /api/auth/profile response: the JWT user's identity after the update. */
+export interface ProfileResponse {
+  userId: string;
+  userName: string;
+}
+
 /** The signed-in user, with fields decoded from the JWT for display only (the API does the real checks). */
 export interface AuthUser {
   userId: string;
@@ -23,6 +29,7 @@ export interface AuthUser {
 /** sessionStorage key holding the LoginResponse (per browser tab; gone when the tab closes). */
 export const AUTH_STORAGE_KEY = 'cms-auth';
 export const LOGIN_URL = `${environment.apiUrl}/auth/login`;
+export const PROFILE_URL = `${environment.apiUrl}/auth/profile`;
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -40,6 +47,25 @@ export class AuthService {
         sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(res));
         this._user.set(user);
         return user;
+      }),
+    );
+  }
+
+  /**
+   * Renames the signed-in user. The API identifies the user from the bearer token, so only userName is sent.
+   * On success the new name replaces the one in sessionStorage and in `user()` (so the shell updates);
+   * userId, roles and the token itself are unchanged.
+   */
+  updateProfile(userName: string): Observable<AuthUser> {
+    return this.http.put<ProfileResponse>(PROFILE_URL, { userName }).pipe(
+      map((res) => {
+        const current = this._user();
+        if (!current) throw new Error('Signed out while saving the profile');
+        const updated: AuthUser = { ...current, userName: res.userName };
+        const stored: LoginResponse = { userId: current.userId, userName: res.userName, accessToken: current.accessToken };
+        sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(stored));
+        this._user.set(updated);
+        return updated;
       }),
     );
   }

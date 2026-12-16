@@ -18,6 +18,9 @@ public interface IAppUserRepository
     /// <summary>Sets PasswordHash and PasswordUpdatedTime; false when the user does not exist.</summary>
     Task<bool> ResetPasswordAsync(int pkid, string passwordHash);
 
+    /// <summary>Self-service profile edit: sets only UserName for the given UserId; false when the user does not exist.</summary>
+    Task<bool> UpdateUserNameAsync(string userId, string userName);
+
     Task<bool> DeleteAsync(int pkid);
 
     /// <summary>Login lookup by UserId (DB collation decides case): includes PasswordHash and RoleIds. Server-side only.</summary>

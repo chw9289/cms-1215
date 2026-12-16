@@ -64,26 +64,26 @@ public class JwtAuthenticationTests : IDisposable
 
     // ---------- Every endpoint is protected ----------
 
-    private static bool IsAuthController(Endpoint e)
-        => e.Metadata.GetMetadata<ControllerActionDescriptor>()?.ControllerName == "Auth";
+    private static bool IsLoginEndpoint(Endpoint e)
+        => e.Metadata.GetMetadata<ControllerActionDescriptor>() is { ControllerName: "Auth", ActionName: "Login" };
 
     [Fact]
-    public void OnlyAuthControllerAllowsAnonymous()
+    public void OnlyLoginAllowsAnonymous()
     {
         var endpoints = _factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>().ToList();
 
-        Assert.Contains(endpoints, IsAuthController);
-        Assert.All(endpoints.Where(IsAuthController), e => Assert.NotNull(e.Metadata.GetMetadata<IAllowAnonymous>()));
-        Assert.All(endpoints.Where(e => !IsAuthController(e)), e =>
+        Assert.Single(endpoints, IsLoginEndpoint);
+        Assert.NotNull(endpoints.Single(IsLoginEndpoint).Metadata.GetMetadata<IAllowAnonymous>());
+        Assert.All(endpoints.Where(e => !IsLoginEndpoint(e)), e =>
             Assert.True(e.Metadata.GetMetadata<IAllowAnonymous>() is null, $"{e.DisplayName} allows anonymous access"));
     }
 
     [Fact]
-    public async Task EveryEndpointOutsideAuthController_WithoutToken_Returns401()
+    public async Task EveryEndpointButLogin_WithoutToken_Returns401()
     {
         var endpoints = _factory.Services.GetRequiredService<EndpointDataSource>().Endpoints
             .OfType<RouteEndpoint>()
-            .Where(e => !IsAuthController(e))
+            .Where(e => !IsLoginEndpoint(e))
             .SelectMany(e => (e.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? ["GET"])
                 .Select(method => (method, path: "/" + string.Join("/", e.RoutePattern.PathSegments
                     .Select(s => string.Concat(s.Parts.Select(p => p switch

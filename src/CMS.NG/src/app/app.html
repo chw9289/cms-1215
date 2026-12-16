@@ -37,15 +37,16 @@
     </nav>
 
     <div class="user-panel">
-      @if (!collapsed()) {
-        <div class="user-info" data-testid="current-user">
-          <i class="pi pi-user"></i>
-          <div>
+      <a routerLink="/profile" routerLinkActive="active" class="user-info" data-testid="my-profile-link"
+         title="個人資料 My Profile" aria-label="個人資料 My Profile">
+        <i class="pi pi-user"></i>
+        @if (!collapsed()) {
+          <div data-testid="current-user">
             <div class="user-name">{{ user.userName }}</div>
             <div class="user-id">{{ user.userId }}</div>
           </div>
-        </div>
-      }
+        }
+      </a>
       <button type="button" class="icon-btn logout-btn" data-testid="logout-btn" (click)="logout()"
               aria-label="登出" title="登出">
         <i class="pi pi-sign-out"></i>
