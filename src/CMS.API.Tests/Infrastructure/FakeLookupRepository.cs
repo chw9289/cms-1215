@@ -3,9 +3,9 @@ using CMS.API.Repositories;
 
 namespace CMS.API.Tests.Infrastructure;
 
-/// <summary>In-memory ILookupRepository; publish statuses, partners, course groups and courses are read from the
-/// shared fake repositories. Certifications and job categories are fixed seed data.</summary>
-public class FakeLookupRepository(FakePublishStatusRepository publishStatuses, FakePartnerRepository partners,
+/// <summary>In-memory ILookupRepository; app roles, publish statuses, partners, course groups and courses are read
+/// from the shared fake repositories. Certifications and job categories are fixed seed data.</summary>
+public class FakeLookupRepository(FakeAppRoleRepository appRoles, FakePublishStatusRepository publishStatuses, FakePartnerRepository partners,
     FakeCourseGroupRepository courseGroups, FakeCourseRepository courses) : ILookupRepository
 {
     /// <summary>Seed: already ordered by partner DisplayOrder (Cisco 10, Microsoft 20), then Title.</summary>
@@ -29,6 +29,11 @@ public class FakeLookupRepository(FakePublishStatusRepository publishStatuses, F
             new() { Pkid = 1, UserId = "helen", UserName = "helen" },
             new() { Pkid = 2, UserId = "jenny", UserName = "Jenny Tsao" },
         ]);
+
+    public async Task<IEnumerable<AppRoleLookup>> GetAppRolesAsync()
+        => (await appRoles.GetAllAsync())
+            .Select(r => new AppRoleLookup { Pkid = r.Pkid, RoleId = r.RoleId, RoleName = r.RoleName })
+            .ToList();
 
     public async Task<IEnumerable<PublishStatusLookup>> GetPublishStatusesAsync()
         => (await publishStatuses.GetAllAsync())

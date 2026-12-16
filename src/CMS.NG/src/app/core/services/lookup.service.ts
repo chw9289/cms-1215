@@ -9,6 +9,12 @@ export interface AppUserLookup {
   userName: string;
 }
 
+export interface AppRoleLookup {
+  pkid: number;
+  roleId: string;
+  roleName: string;
+}
+
 export interface PublishStatusLookup {
   pkid: number;
   description: string;
@@ -54,7 +60,6 @@ export interface PromotionLookup {
   description: string;
 }
 
-
 /** Slim lists for dropdowns: GET /api/lookups/{plural}. */
 @Injectable({ providedIn: 'root' })
 export class LookupService {
@@ -63,6 +68,11 @@ export class LookupService {
 
   appUsers(): Observable<AppUserLookup[]> {
     return this.http.get<AppUserLookup[]>(`${this.baseUrl}/app-users`);
+  }
+
+  /** Ordered by RoleId. */
+  appRoles(): Observable<AppRoleLookup[]> {
+    return this.http.get<AppRoleLookup[]>(`${this.baseUrl}/app-roles`);
   }
 
   /** Ordered by pkid. */
@@ -111,6 +121,11 @@ export class LookupService {
 /** Display label for a user option: `UserName (UserId)`. */
 export function appUserLabel(u: AppUserLookup): string {
   return u.userName === u.userId ? u.userId : `${u.userName} (${u.userId})`;
+}
+
+/** Display label for a role option: `RoleName (RoleId)`. */
+export function appRoleLabel(r: AppRoleLookup): string {
+  return r.roleName === r.roleId ? r.roleId : `${r.roleName} (${r.roleId})`;
 }
 
 /** Display label for a course option: `CourseId Title`. */

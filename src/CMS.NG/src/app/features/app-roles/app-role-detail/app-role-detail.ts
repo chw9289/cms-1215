@@ -60,6 +60,12 @@ export class AppRoleDetail implements OnInit {
     this.router.navigate(['/app-roles', this.id(), 'edit']);
   }
 
+  /** 查看使用者 — AppUser list filtered by this role. */
+  protected viewUsers(): void {
+    const role = this.role();
+    if (role) this.router.navigate(['/app-users'], { queryParams: { roleId: role.roleId } });
+  }
+
   protected remove(): void {
     const role = this.role();
     if (!role) return;

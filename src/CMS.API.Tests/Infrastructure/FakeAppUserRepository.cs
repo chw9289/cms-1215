@@ -1,0 +1,148 @@
+using CMS.API.Models;
+using CMS.API.Repositories;
+
+namespace CMS.API.Tests.Infrastructure;
+
+/// <summary>In-memory IAppUserRepository mirroring the SQL repository's behaviour.
+/// Keeps the password hash privately (like the DB column) so tests can inspect it via <see cref="GetPasswordHash"/>.</summary>
+public class FakeAppUserRepository : IAppUserRepository
+{
+    private sealed class Row
+    {
+        public required AppUser User;
+        public required string PasswordHash;
+    }
+
+    private readonly object _lock = new();
+    private readonly List<Row> _rows = [];
+    private int _nextPkid = 1;
+
+    public FakeAppUserRepository()
+    {
+        Seed("admin@example.com", "System Admin", true, new DateTime(2026, 1, 10, 8, 0, 0), ["Admin"]);
+        Seed("helen", "Helen Lin", true, new DateTime(2026, 3, 5, 23, 30, 0), ["Admin", "Editor"]);
+        Seed("jenny", "Jenny Tsao", false, null, ["User"]);
+    }
+
+    private void Seed(string userId, string name, bool active, DateTime? pwdTime, List<string> roles)
+    {
+        var pkid = _nextPkid++;
+        _rows.Add(new Row
+        {
+            User = new AppUser
+            {
+                Pkid = pkid, UserId = userId, UserName = name, IsActive = active,
+                PasswordUpdatedTime = pwdTime, RoleIds = roles,
+            },
+            PasswordHash = $"seed-hash-{pkid}",
+        });
+    }
+
+    /// <summary>Test hook: the stored PasswordHash (never exposed through the API).</summary>
+    public string? GetPasswordHash(int pkid)
+    {
+        lock (_lock) return _rows.FirstOrDefault(r => r.User.Pkid == pkid)?.PasswordHash;
+    }
+
+    private static AppUser Copy(AppUser u, bool withRoles) => new()
+    {
+        Pkid = u.Pkid, UserId = u.UserId, UserName = u.UserName, IsActive = u.IsActive,
+        PasswordUpdatedTime = u.PasswordUpdatedTime, RoleCount = u.RoleIds.Count,
+        RoleIds = withRoles ? [.. u.RoleIds.Order(StringComparer.OrdinalIgnoreCase)] : [],
+    };
+
+    private IEnumerable<AppUser> Ordered()
+        => _rows.Select(r => r.User).OrderBy(u => u.UserId, StringComparer.OrdinalIgnoreCase);
+
+    public Task<IEnumerable<AppUser>> GetAllAsync()
+    {
+        lock (_lock)
+            return Task.FromResult<IEnumerable<AppUser>>(Ordered().Select(u => Copy(u, false)).ToList());
+    }
+
+    public Task<IEnumerable<AppUser>> QueryAsync(AppUserQuery q)
+    {
+        lock (_lock)
+        {
+            var kw = q.Keyword?.Trim();
+            var roleId = q.RoleId?.Trim();
+            var from = q.PasswordUpdatedFrom?.ToDateTime(TimeOnly.MinValue);
+            var toExclusive = q.PasswordUpdatedTo?.AddDays(1).ToDateTime(TimeOnly.MinValue);
+            var result = Ordered()
+                .Where(u => string.IsNullOrEmpty(kw)
+                    || u.UserId.Contains(kw, StringComparison.OrdinalIgnoreCase)
+                    || u.UserName.Contains(kw, StringComparison.OrdinalIgnoreCase))
+                .Where(u => q.IsActive is null || u.IsActive == q.IsActive)
+                .Where(u => string.IsNullOrEmpty(roleId)
+                    || u.RoleIds.Contains(roleId, StringComparer.OrdinalIgnoreCase))
+                .Where(u => from is null || u.PasswordUpdatedTime >= from)
+                .Where(u => toExclusive is null || u.PasswordUpdatedTime < toExclusive)
+                .Select(u => Copy(u, false))
+                .ToList();
+            return Task.FromResult<IEnumerable<AppUser>>(result);
+        }
+    }
+
+    public Task<AppUser?> GetByIdAsync(int pkid)
+    {
+        lock (_lock)
+        {
+            var u = _rows.FirstOrDefault(r => r.User.Pkid == pkid)?.User;
+            return Task.FromResult(u is null ? null : Copy(u, true));
+        }
+    }
+
+    public Task<bool> UserIdExistsAsync(string userId)
+    {
+        lock (_lock)
+            return Task.FromResult(_rows.Any(r => string.Equals(r.User.UserId, userId, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    public Task<int> CreateAsync(AppUserRequest req, string passwordHash)
+    {
+        lock (_lock)
+        {
+            var user = new AppUser
+            {
+                Pkid = _nextPkid++, UserId = req.UserId, UserName = req.UserName, IsActive = req.IsActive,
+                PasswordUpdatedTime = DateTime.UtcNow, RoleIds = DistinctRoles(req.RoleIds),
+            };
+            _rows.Add(new Row { User = user, PasswordHash = passwordHash });
+            return Task.FromResult(user.Pkid);
+        }
+    }
+
+    public Task<bool> UpdateAsync(AppUserRequest req)
+    {
+        lock (_lock)
+        {
+            var u = _rows.FirstOrDefault(r => r.User.Pkid == req.Pkid)?.User;
+            if (u is null) return Task.FromResult(false);
+            u.UserName = req.UserName;
+            u.IsActive = req.IsActive;
+            u.RoleIds = DistinctRoles(req.RoleIds);
+            return Task.FromResult(true);
+        }
+    }
+
+    public Task<bool> ResetPasswordAsync(int pkid, string passwordHash)
+    {
+        lock (_lock)
+        {
+            var row = _rows.FirstOrDefault(r => r.User.Pkid == pkid);
+            if (row is null) return Task.FromResult(false);
+            row.PasswordHash = passwordHash;
+            row.User.PasswordUpdatedTime = DateTime.UtcNow;
+            return Task.FromResult(true);
+        }
+    }
+
+    public Task<bool> DeleteAsync(int pkid)
+    {
+        lock (_lock)
+            return Task.FromResult(_rows.RemoveAll(r => r.User.Pkid == pkid) > 0);
+    }
+
+    private static List<string> DistinctRoles(IEnumerable<string> roleIds)
+        => roleIds.Where(r => !string.IsNullOrWhiteSpace(r)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+}

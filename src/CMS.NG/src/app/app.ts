@@ -40,6 +40,7 @@ export class App {
       expanded: true,
       items: [
         { label: '角色 AppRole', icon: 'pi pi-id-card', route: '/app-roles' },
+        { label: '使用者 AppUser', icon: 'pi pi-user', route: '/app-users' },
         { label: '發布狀態 PublishStatus', icon: 'pi pi-flag', route: '/publish-statuses' },
       ],
     },

@@ -1,0 +1,22 @@
+using CMS.API.Models;
+
+namespace CMS.API.Repositories;
+
+public interface IAppUserRepository
+{
+    Task<IEnumerable<AppUser>> GetAllAsync();
+    Task<IEnumerable<AppUser>> QueryAsync(AppUserQuery query);
+    Task<AppUser?> GetByIdAsync(int pkid);
+    Task<bool> UserIdExistsAsync(string userId);
+
+    /// <summary>Inserts the user with the given (already hashed) password and syncs AppUserRole.</summary>
+    Task<int> CreateAsync(AppUserRequest request, string passwordHash);
+
+    /// <summary>Updates UserName / IsActive / roles. Never touches UserId or PasswordHash.</summary>
+    Task<bool> UpdateAsync(AppUserRequest request);
+
+    /// <summary>Sets PasswordHash and PasswordUpdatedTime; false when the user does not exist.</summary>
+    Task<bool> ResetPasswordAsync(int pkid, string passwordHash);
+
+    Task<bool> DeleteAsync(int pkid);
+}

@@ -10,6 +10,8 @@ namespace CMS.API.Tests.Infrastructure;
 public class CmsApiFactory : WebApplicationFactory<Program>
 {
     public FakeAppRoleRepository AppRoles { get; } = new();
+    public FakeAppUserRepository AppUsers { get; } = new();
+    public FakeSysConfigRepository SysConfig { get; } = new();
     public FakePublishStatusRepository PublishStatuses { get; } = new();
     public FakePartnerRepository Partners { get; } = new();
     public FakeCourseGroupRepository CourseGroups { get; } = new();
@@ -25,6 +27,10 @@ public class CmsApiFactory : WebApplicationFactory<Program>
         {
             services.RemoveAll<IAppRoleRepository>();
             services.AddSingleton<IAppRoleRepository>(AppRoles);
+            services.RemoveAll<IAppUserRepository>();
+            services.AddSingleton<IAppUserRepository>(AppUsers);
+            services.RemoveAll<ISysConfigRepository>();
+            services.AddSingleton<ISysConfigRepository>(SysConfig);
             services.RemoveAll<IPublishStatusRepository>();
             services.AddSingleton<IPublishStatusRepository>(PublishStatuses);
             services.RemoveAll<IPartnerRepository>();
@@ -37,7 +43,7 @@ public class CmsApiFactory : WebApplicationFactory<Program>
             services.AddSingleton<IFeaturedPromoItemRepository>(FeaturedPromoItems);
             services.RemoveAll<ILookupRepository>();
             services.AddSingleton<ILookupRepository>(
-                new FakeLookupRepository(PublishStatuses, Partners, CourseGroups, Courses));
+                new FakeLookupRepository(AppRoles, PublishStatuses, Partners, CourseGroups, Courses));
         });
     }
 }
