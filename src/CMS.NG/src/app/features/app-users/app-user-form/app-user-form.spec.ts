@@ -28,6 +28,7 @@ describe('AppUserForm', () => {
   let router: Router;
   /** Role claims of the signed-in user; AuthService.hasRole is stubbed over this (case-insensitive, like the real one). */
   let signedInRoles: string[];
+  let signedInUserId: string;
 
   const resetButton = () => el.querySelector('[data-testid="reset-password-btn"]');
 
@@ -64,8 +65,10 @@ describe('AppUserForm', () => {
     service.update.and.returnValue(of(undefined));
     service.resetPassword.and.returnValue(of(undefined));
     signedInRoles = ['Admin'];
+    signedInUserId = 'helen';
     const auth = {
       hasRole: (role: string) => signedInRoles.some((r) => r.toLowerCase() === role.toLowerCase()),
+      user: () => ({ userId: signedInUserId }),
     };
     lookups = jasmine.createSpyObj<LookupService>('LookupService', ['appRoles']);
     lookups.appRoles.and.returnValue(of(roles));
@@ -158,6 +161,13 @@ describe('AppUserForm', () => {
       signedInRoles = ['editor', 'admin'];
       await create('3');
       expect(resetButton()).not.toBeNull();
+    });
+
+    it("hides the button on the Admin's own account (they use 變更密碼; a reset would sign them out)", async () => {
+      signedInUserId = 'JENNY'; // the edited user is jenny; UserIds compare ignoring case
+      await create('3');
+      expect(el.querySelector('h1')?.textContent).toContain('編輯使用者');
+      expect(resetButton()).toBeNull();
     });
 
     it('hides the button from a non-Admin', async () => {

@@ -120,10 +120,14 @@ public class FakeAppUserRepository : IAppUserRepository
         }
     }
 
+    /// <summary>Simulates the Admin lock not being granted: the next update or delete returns Busy, saving nothing.</summary>
+    public bool BusyOnNextWrite { get; set; }
+
     public Task<GuardedWrite> UpdateAsync(AppUserRequest req)
     {
         lock (_lock)
         {
+            if (BusyOnNextWrite) { BusyOnNextWrite = false; return Task.FromResult(GuardedWrite.Busy); }
             var u = _rows.FirstOrDefault(r => r.User.Pkid == req.Pkid)?.User;
             if (u is null) return Task.FromResult(GuardedWrite.NotFound);
             var roles = DistinctRoles(req.RoleIds);
@@ -180,6 +184,7 @@ public class FakeAppUserRepository : IAppUserRepository
     {
         lock (_lock)
         {
+            if (BusyOnNextWrite) { BusyOnNextWrite = false; return Task.FromResult(GuardedWrite.Busy); }
             var u = _rows.FirstOrDefault(r => r.User.Pkid == pkid)?.User;
             if (u is null) return Task.FromResult(GuardedWrite.NotFound);
             if (ActiveAdmins() > 0 && ActiveAdmins(u.UserId) == 0) return Task.FromResult(GuardedWrite.LastAdmin);

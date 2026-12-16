@@ -5,7 +5,7 @@ using Dapper;
 namespace CMS.API.Repositories;
 
 /// <summary>Result of a user / role write that could take the Admin role away from its last active user.</summary>
-public enum GuardedWrite { Done, NotFound, LastAdmin }
+public enum GuardedWrite { Done, NotFound, LastAdmin, Busy }
 
 /// <summary>
 /// Keeps at least one active user in the Admin role. Every write that can change who is an active Admin runs
@@ -14,10 +14,17 @@ public enum GuardedWrite { Done, NotFound, LastAdmin }
 /// </summary>
 internal static class AdminGuard
 {
-    public static Task LockAsync(IDbConnection conn, IDbTransaction tx)
-        => conn.ExecuteAsync(
-            "EXEC sp_getapplock @Resource = 'cms-admin-role', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 15000",
-            transaction: tx);
+    /// <summary>
+    /// False when the lock was not granted (timeout, cancel, deadlock): sp_getapplock reports that only through its
+    /// return value, so the caller must stop (<see cref="GuardedWrite.Busy"/>) instead of writing unguarded.
+    /// </summary>
+    public static async Task<bool> LockAsync(IDbConnection conn, IDbTransaction tx)
+        => await conn.ExecuteScalarAsync<int>("""
+            DECLARE @result int;
+            EXEC @result = sp_getapplock @Resource = 'cms-admin-role', @LockMode = 'Exclusive',
+                                         @LockOwner = 'Transaction', @LockTimeout = 15000;
+            SELECT @result;
+            """, transaction: tx) >= 0;
 
     public static Task<int> CountActiveAdminsAsync(IDbConnection conn, IDbTransaction tx)
         => conn.ExecuteScalarAsync<int>("""

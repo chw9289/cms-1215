@@ -73,6 +73,22 @@ public class RoleAdministrationRulesTests : IDisposable
         Assert.Equal(1, admins);
     }
 
+    [Theory]
+    [InlineData("PUT")]
+    [InlineData("DELETE")]
+    public async Task AdminLockNotGranted_409Busy_NothingSaved(string method)
+    {
+        _factory.AppUsers.BusyOnNextWrite = true; // sp_getapplock timed out / was a deadlock victim
+
+        var res = method == "PUT"
+            ? await PutUserAsync(JennyPkid, "jenny", true, "User")
+            : await _client.DeleteAsync($"/api/app-users/{JennyPkid}");
+
+        Assert.Equal(HttpStatusCode.Conflict, res.StatusCode);
+        Assert.Equal(AppUserMessages.Busy, await MessageAsync(res));
+        Assert.False((await _factory.AppUsers.GetByIdAsync(JennyPkid))!.IsActive);
+    }
+
     [Fact]
     public async Task TheLastActiveAdmin_MayStillBeRenamed()
     {

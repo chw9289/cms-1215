@@ -5,6 +5,7 @@ using CMS.API.Controllers;
 using CMS.API.Models;
 using CMS.API.Services;
 using CMS.API.Tests.Infrastructure;
+using Microsoft.AspNetCore.Mvc;
 
 namespace CMS.API.Tests.Auth;
 
@@ -61,6 +62,23 @@ public class ResetPasswordTests : IDisposable
     }
 
     // ---------- Admin ----------
+
+    [Theory]
+    [InlineData("helen")]
+    [InlineData(" HELEN ")]
+    public async Task Admin_CannotResetTheirOwnPassword_400_NothingChanges(string userId)
+    {
+        var token = await LoginAsync("helen");
+        var hashBefore = _factory.AppUsers.GetPasswordHash(2);
+
+        var res = await PostAsync(new { userId }, token);
+
+        Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
+        var problem = await res.Content.ReadFromJsonAsync<ValidationProblemDetails>();
+        Assert.Equal(AppUserMessages.ResetOwnPassword, problem!.Errors["UserId"].Single());
+        Assert.Equal(hashBefore, _factory.AppUsers.GetPasswordHash(2));
+        Assert.Equal(HttpStatusCode.OK, (await _client.SendAsync(HttpMethod.Get, "/api/menu-groups/mine", token)).StatusCode);
+    }
 
     [Fact]
     public async Task Admin_ResetsHashToSha256OfSysConfigDefault_UpdatesTime_ReturnsNoBody()

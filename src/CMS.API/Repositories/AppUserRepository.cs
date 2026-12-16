@@ -111,7 +111,7 @@ public class AppUserRepository(IDbConnectionFactory db) : IAppUserRepository
         using var conn = db.CreateConnection();
         conn.Open();
         using var tx = conn.BeginTransaction();
-        await AdminGuard.LockAsync(conn, tx);
+        if (!await AdminGuard.LockAsync(conn, tx)) return GuardedWrite.Busy; // disposing tx rolls back
 
         // UserId is the table's natural PK (and FK target) — it is never changed on update.
         var userId = await conn.ExecuteScalarAsync<string?>(
@@ -155,7 +155,7 @@ public class AppUserRepository(IDbConnectionFactory db) : IAppUserRepository
         using var conn = db.CreateConnection();
         conn.Open();
         using var tx = conn.BeginTransaction();
-        await AdminGuard.LockAsync(conn, tx);
+        if (!await AdminGuard.LockAsync(conn, tx)) return GuardedWrite.Busy; // disposing tx rolls back
 
         var userId = await conn.ExecuteScalarAsync<string?>(
             "SELECT UserId FROM AppUser WHERE pkid = @pkid", new { pkid }, tx);

@@ -44,8 +44,13 @@ export class AppUserForm implements OnInit {
   private readonly loadedUserId = signal<string | null>(null);
 
   /** 重設為預設密碼: edit mode, user loaded, and the signed-in user is an Admin (the API enforces this too). */
+  /** Admins reset other users' passwords; their own goes through 變更密碼 (a reset would end their session). */
   protected readonly canResetPassword = computed(
-    () => this.isEdit() && !!this.loadedUserId() && this.auth.hasRole(ADMIN_ROLE),
+    () =>
+      this.isEdit() &&
+      !!this.loadedUserId() &&
+      this.auth.hasRole(ADMIN_ROLE) &&
+      this.loadedUserId()!.toLowerCase() !== this.auth.user()?.userId.toLowerCase(),
   );
 
   /** No password field by design: the server sets the default password on create. */

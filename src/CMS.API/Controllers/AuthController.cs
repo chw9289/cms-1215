@@ -148,6 +148,9 @@ public class AuthController(IAppUserRepository users, AccessTokenService tokens,
         var userId = request.UserId?.Trim();
         if (string.IsNullOrEmpty(userId))
             return PasswordError(nameof(ResetPasswordRequest.UserId), UserIdRequiredMessage);
+        // A reset ends the target's sessions; for one's own account that would sign the Admin out mid-task.
+        if (string.Equals(userId, User.FindFirst(AccessTokenService.UserIdClaim)?.Value, StringComparison.OrdinalIgnoreCase))
+            return PasswordError(nameof(ResetPasswordRequest.UserId), AppUserMessages.ResetOwnPassword);
 
         var passwordHash = await passwords.GetDefaultPasswordHashAsync();
         if (passwordHash is null)
