@@ -19,4 +19,7 @@ public interface IAppUserRepository
     Task<bool> ResetPasswordAsync(int pkid, string passwordHash);
 
     Task<bool> DeleteAsync(int pkid);
+
+    /// <summary>Login lookup by UserId (DB collation decides case): includes PasswordHash and RoleIds. Server-side only.</summary>
+    Task<AppUserCredential?> GetCredentialAsync(string userId);
 }

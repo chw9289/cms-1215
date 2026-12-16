@@ -1,7 +1,8 @@
-import { Component, signal } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Component, inject, signal } from '@angular/core';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { ToastModule } from 'primeng/toast';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
+import { AuthService } from '@core/services/auth.service';
 
 export interface NavItem {
   label: string;
@@ -23,6 +24,9 @@ export interface NavGroup {
   styleUrl: './app.scss',
 })
 export class App {
+  protected readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+
   protected readonly collapsed = signal(false);
 
   protected readonly navGroups = signal<NavGroup[]>([
@@ -55,6 +59,11 @@ export class App {
       ],
     },
   ]);
+
+  protected logout(): void {
+    this.auth.logout();
+    void this.router.navigate(['/login']);
+  }
 
   protected toggleSidebar(): void {
     this.collapsed.update((c) => !c);

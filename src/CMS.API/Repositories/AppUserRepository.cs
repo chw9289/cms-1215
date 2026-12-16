@@ -143,6 +143,20 @@ public class AppUserRepository(IDbConnectionFactory db) : IAppUserRepository
         return true;
     }
 
+    public async Task<AppUserCredential?> GetCredentialAsync(string userId)
+    {
+        using var conn = db.CreateConnection();
+        var credential = await conn.QuerySingleOrDefaultAsync<AppUserCredential>(
+            "SELECT UserId, UserName, IsActive, PasswordHash FROM AppUser WHERE UserId = @userId",
+            new { userId });
+        if (credential is null) return null;
+
+        credential.RoleIds = (await conn.QueryAsync<string>(
+            "SELECT RoleId FROM AppUserRole WHERE UserId = @UserId ORDER BY RoleId",
+            new { credential.UserId })).ToList();
+        return credential;
+    }
+
     /// <summary>n-n sync: delete-then-reinsert AppUserRole rows for the user.</summary>
     private static async Task SyncRolesAsync(IDbConnection conn, IDbTransaction tx, string userId, IEnumerable<string> roleIds)
     {

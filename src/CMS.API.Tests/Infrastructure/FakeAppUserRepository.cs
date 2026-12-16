@@ -143,6 +143,26 @@ public class FakeAppUserRepository : IAppUserRepository
             return Task.FromResult(_rows.RemoveAll(r => r.User.Pkid == pkid) > 0);
     }
 
+    public Task<AppUserCredential?> GetCredentialAsync(string userId)
+    {
+        lock (_lock)
+        {
+            // Case-insensitive like the default SQL Server collation; the controller enforces the exact match.
+            var row = _rows.FirstOrDefault(r => string.Equals(r.User.UserId, userId, StringComparison.OrdinalIgnoreCase));
+            return Task.FromResult(row is null ? null : new AppUserCredential
+            {
+                UserId = row.User.UserId, UserName = row.User.UserName, IsActive = row.User.IsActive,
+                PasswordHash = row.PasswordHash, RoleIds = [.. row.User.RoleIds],
+            });
+        }
+    }
+
+    /// <summary>Test hook: set the stored hash by UserId.</summary>
+    public void SetPasswordHash(string userId, string passwordHash)
+    {
+        lock (_lock) _rows.Single(r => r.User.UserId == userId).PasswordHash = passwordHash;
+    }
+
     private static List<string> DistinctRoles(IEnumerable<string> roleIds)
         => roleIds.Where(r => !string.IsNullOrWhiteSpace(r)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 }

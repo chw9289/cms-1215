@@ -1,3 +1,4 @@
+@if (auth.user(); as user) {
 <div class="layout" [class.collapsed]="collapsed()">
   <aside class="sidebar">
     <div class="brand">
@@ -34,12 +35,32 @@
         }
       }
     </nav>
+
+    <div class="user-panel">
+      @if (!collapsed()) {
+        <div class="user-info" data-testid="current-user">
+          <i class="pi pi-user"></i>
+          <div>
+            <div class="user-name">{{ user.userName }}</div>
+            <div class="user-id">{{ user.userId }}</div>
+          </div>
+        </div>
+      }
+      <button type="button" class="icon-btn logout-btn" data-testid="logout-btn" (click)="logout()"
+              aria-label="登出" title="登出">
+        <i class="pi pi-sign-out"></i>
+      </button>
+    </div>
   </aside>
 
   <main class="content">
     <router-outlet />
   </main>
 </div>
+} @else {
+  <!-- signed out: the login page renders without the sidebar -->
+  <router-outlet />
+}
 
 <p-toast position="top-right" />
 <p-confirmdialog [style]="{ width: '28rem' }" />

@@ -1,6 +1,8 @@
 import { Routes } from '@angular/router';
+import { authGuard, guestGuard } from '@core/guards/auth.guard';
 
-export const routes: Routes = [
+/** Everything behind the login. */
+const protectedRoutes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'app-roles' },
   {
     path: 'app-roles',
@@ -170,4 +172,14 @@ export const routes: Routes = [
       ),
   },
   { path: '**', redirectTo: 'app-roles' },
+];
+
+export const routes: Routes = [
+  {
+    path: 'login',
+    title: '登入',
+    canActivate: [guestGuard],
+    loadComponent: () => import('@features/auth/login/login').then((m) => m.Login),
+  },
+  { path: '', canActivateChild: [authGuard], children: protectedRoutes },
 ];

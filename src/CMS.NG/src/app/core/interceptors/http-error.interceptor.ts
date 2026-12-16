@@ -3,12 +3,15 @@ import { inject } from '@angular/core';
 import { MessageService } from 'primeng/api';
 import { catchError, throwError } from 'rxjs';
 
-/** Shows a toast for every failed API call, then rethrows so callers can react (e.g. reset a saving flag). */
+/**
+ * Shows a toast for every failed API call, then rethrows so callers can react (e.g. reset a saving flag).
+ * 401 is left to authInterceptor (session expired → /login) and the login page (inline message).
+ */
 export const httpErrorInterceptor: HttpInterceptorFn = (req, next) => {
   const messages = inject(MessageService);
   return next(req).pipe(
     catchError((err: unknown) => {
-      if (err instanceof HttpErrorResponse) {
+      if (err instanceof HttpErrorResponse && err.status !== 401) {
         messages.add({ severity: 'error', summary: '錯誤', detail: describeError(err), life: 6000 });
       }
       return throwError(() => err);

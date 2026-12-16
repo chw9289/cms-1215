@@ -1,4 +1,8 @@
 import { TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
+import { Router } from '@angular/router';
+import { AuthService, AuthUser } from '@core/services/auth.service';
+import { fakeAuthUser } from '@core/testing/auth-testing';
 import { provideTestingDefaults } from '@core/testing/test-providers';
 import { App } from './app';
 
@@ -6,11 +10,49 @@ describe('App', () => {
   const adminGroup = (el: HTMLElement) =>
     Array.from(el.querySelectorAll<HTMLButtonElement>('.nav-group')).find((g) => g.textContent?.includes('系統管理 Admin'));
 
+  let user: ReturnType<typeof signal<AuthUser | null>>;
+  let logout: jasmine.Spy;
+
   beforeEach(async () => {
+    user = signal<AuthUser | null>(fakeAuthUser({ userId: 'helen', userName: 'Helen Lin' }));
+    logout = jasmine.createSpy('logout').and.callFake(() => user.set(null));
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: provideTestingDefaults(),
+      providers: [...provideTestingDefaults(), { provide: AuthService, useValue: { user, logout } }],
     }).compileComponents();
+  });
+
+  it('hides the sidebar when signed out (login page renders alone)', () => {
+    user.set(null);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.querySelector('.sidebar')).toBeNull();
+    expect(el.querySelector('router-outlet')).not.toBeNull();
+  });
+
+  it('shows the signed-in user in the sidebar', () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const panel = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="current-user"]');
+
+    expect(panel?.textContent).toContain('Helen Lin');
+    expect(panel?.textContent).toContain('helen');
+  });
+
+  it('logout signs out and goes to /login', () => {
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    el.querySelector<HTMLButtonElement>('[data-testid="logout-btn"]')!.click();
+    fixture.detectChanges();
+
+    expect(logout).toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith(['/login']);
+    expect(el.querySelector('.sidebar')).toBeNull();
   });
 
   it('should create the app', () => {

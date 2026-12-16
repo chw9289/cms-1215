@@ -1,5 +1,7 @@
 using CMS.API.Repositories;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -9,6 +11,12 @@ namespace CMS.API.Tests.Infrastructure;
 /// <summary>Hosts the real API pipeline with the database-backed repositories swapped for in-memory fakes.</summary>
 public class CmsApiFactory : WebApplicationFactory<Program>
 {
+    /// <summary>
+    /// false (default): every request is signed in via <see cref="TestAuthHandler"/>.
+    /// true: the real JWT bearer pipeline runs, so requests need a token from /api/auth/login.
+    /// </summary>
+    public bool UseRealJwt { get; init; }
+
     public FakeAppRoleRepository AppRoles { get; } = new();
     public FakeAppUserRepository AppUsers { get; } = new();
     public FakeSysConfigRepository SysConfig { get; } = new();
@@ -45,5 +53,12 @@ public class CmsApiFactory : WebApplicationFactory<Program>
             services.AddSingleton<ILookupRepository>(
                 new FakeLookupRepository(AppRoles, PublishStatuses, Partners, CourseGroups, Courses));
         });
+        if (!UseRealJwt)
+        {
+            // ConfigureTestServices runs after Program.cs, so these defaults win over JwtBearer.
+            builder.ConfigureTestServices(services => services
+                .AddAuthentication(TestAuthHandler.SchemeName)
+                .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { }));
+        }
     }
 }

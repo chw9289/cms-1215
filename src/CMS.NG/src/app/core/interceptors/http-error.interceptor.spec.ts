@@ -25,6 +25,25 @@ describe('httpErrorInterceptor', () => {
     expect(messages.add).toHaveBeenCalledWith(jasmine.objectContaining({ severity: 'error', detail: '角色代碼已存在' }));
   });
 
+  it('leaves 401 to the auth interceptor / login page (no toast)', () => {
+    const messages = jasmine.createSpyObj<MessageService>('MessageService', ['add']);
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([httpErrorInterceptor])),
+        provideHttpClientTesting(),
+        { provide: MessageService, useValue: messages },
+      ],
+    });
+    const http = TestBed.inject(HttpClient);
+    let failed = false;
+
+    http.get('/api/x').subscribe({ error: () => (failed = true) });
+    TestBed.inject(HttpTestingController).expectOne('/api/x').flush(null, { status: 401, statusText: 'Unauthorized' });
+
+    expect(failed).toBeTrue();
+    expect(messages.add).not.toHaveBeenCalled();
+  });
+
   it('describeError() handles validation problem details and connection failures', () => {
     const validation = new HttpErrorResponse({ status: 400, error: { title: 'x', errors: { RoleId: ['必填'], RoleName: ['太長'] } } });
     expect(describeError(validation)).toBe('必填；太長');

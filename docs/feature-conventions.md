@@ -35,6 +35,12 @@ Where this file and that one differ, this file reflects the actual code.
   `toIsoDate` / `parseIsoDate` from `@core/utils/date.util` (never `toISOString()`).
 - List session keys: `{entity}-list-filters`, `{entity}-list-sort`, `{entity}-list-page` (`@core/utils/session-state`).
 
+## Auth
+
+- API: every endpoint requires a JWT (fallback policy); only `POST /api/auth/login` is `[AllowAnonymous]`. Signing key: SysConfig `appConfig.symmetricSecurityKey` (>= 32 chars), read per request.
+- API tests: `CmsApiFactory` signs requests in via `TestAuthHandler`; use `new CmsApiFactory { UseRealJwt = true }` to exercise real tokens.
+- Angular: new routes go inside `protectedRoutes` in `app.routes.ts` (guarded by `authGuard`); `authInterceptor` adds the bearer token to `environment.apiUrl` calls, so services need nothing extra.
+
 ## Tests
 
 - Backend: add `Fake{Entity}Repository` in `CMS.API.Tests/Infrastructure` and register it in `CmsApiFactory`
