@@ -66,8 +66,8 @@ public class FakeAppUserRepository : IAppUserRepository
         {
             var kw = q.Keyword?.Trim();
             var roleId = q.RoleId?.Trim();
-            var from = q.PasswordUpdatedFrom?.ToDateTime(TimeOnly.MinValue);
-            var toExclusive = q.PasswordUpdatedTo?.AddDays(1).ToDateTime(TimeOnly.MinValue);
+            var from = q.PasswordUpdatedFrom?.UtcDateTime; // seed times are UTC, like the database
+            var toExclusive = q.PasswordUpdatedBefore?.UtcDateTime;
             var result = Ordered()
                 .Where(u => string.IsNullOrEmpty(kw)
                     || u.UserId.Contains(kw, StringComparison.OrdinalIgnoreCase)

@@ -3,7 +3,26 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '@env/environment';
 import { RESET_PASSWORD_URL } from '@core/services/auth.service';
+import { addDays, parseIsoDate } from '@core/utils/date.util';
 import { AppUser, AppUserQuery, AppUserRequest } from './app-user.model';
+
+/**
+ * Body of POST /app-users/query. PasswordUpdatedTime is stored in UTC, so the local days the user picked
+ * go as instants: [start of the first day, start of the day after the last day).
+ */
+interface AppUserQueryBody {
+  keyword?: string | null;
+  isActive?: boolean | null;
+  roleId?: string | null;
+  passwordUpdatedFrom: string | null;
+  passwordUpdatedBefore: string | null;
+}
+
+/** Local midnight of a 'yyyy-MM-dd' day (+ days), as an ISO instant. */
+function startOfLocalDay(day: string | null | undefined, plusDays = 0): string | null {
+  const date = parseIsoDate(day);
+  return date ? addDays(date, plusDays).toISOString() : null;
+}
 
 @Injectable({ providedIn: 'root' })
 export class AppUserService {
@@ -15,7 +34,13 @@ export class AppUserService {
   }
 
   query(query: AppUserQuery): Observable<AppUser[]> {
-    return this.http.post<AppUser[]>(`${this.baseUrl}/query`, query);
+    const { passwordUpdatedFrom, passwordUpdatedTo, ...rest } = query;
+    const body: AppUserQueryBody = {
+      ...rest,
+      passwordUpdatedFrom: startOfLocalDay(passwordUpdatedFrom),
+      passwordUpdatedBefore: startOfLocalDay(passwordUpdatedTo, 1),
+    };
+    return this.http.post<AppUser[]>(`${this.baseUrl}/query`, body);
   }
 
   getById(pkid: number): Observable<AppUser> {

@@ -33,12 +33,32 @@ describe('AppUserService', () => {
   });
 
   it('query() POSTs the filter to /app-users/query', () => {
-    const query = { keyword: 'hel', isActive: true, roleId: 'Admin', passwordUpdatedFrom: '2026-01-01', passwordUpdatedTo: null };
+    const query = { keyword: 'hel', isActive: true, roleId: 'Admin', passwordUpdatedFrom: null, passwordUpdatedTo: null };
     service.query(query).subscribe((r) => expect(r).toEqual([user]));
     const req = http.expectOne(`${url}/query`);
     expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual(query);
+    expect(req.request.body).toEqual({
+      keyword: 'hel', isActive: true, roleId: 'Admin', passwordUpdatedFrom: null, passwordUpdatedBefore: null,
+    });
     req.flush([user]);
+  });
+
+  it("query() sends the password-date range as instants: the user's local days, From inclusive, To through its end", () => {
+    service.query({ passwordUpdatedFrom: '2026-03-06', passwordUpdatedTo: '2026-03-08' }).subscribe();
+    const body = http.expectOne(`${url}/query`).request.body;
+
+    // Local midnight of 3/6, and local midnight of 3/9 (the day after To) — whatever the test machine's zone
+    expect(body.passwordUpdatedFrom).toBe(new Date(2026, 2, 6).toISOString());
+    expect(body.passwordUpdatedBefore).toBe(new Date(2026, 2, 9).toISOString());
+    expect(body.passwordUpdatedTo).toBeUndefined();
+  });
+
+  it('query() sends one-sided ranges with the other bound null', () => {
+    service.query({ passwordUpdatedTo: '2026-12-31' }).subscribe();
+    const body = http.expectOne(`${url}/query`).request.body;
+
+    expect(body.passwordUpdatedFrom).toBeNull();
+    expect(body.passwordUpdatedBefore).toBe(new Date(2027, 0, 1).toISOString());
   });
 
   it('getById() GETs /app-users/{pkid}', () => {

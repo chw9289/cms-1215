@@ -38,6 +38,8 @@ Where this file and that one differ, this file reflects the actual code.
 - Delete confirm: `確定要刪除主代碼 <b>${pkid}</b>「${escapeHtml(name)}」？` (`@core/utils/html`).
 - API `datetime` arrives without a zone (stored UTC): append `'Z'` before formatting. Date-only values use
   `toIsoDate` / `parseIsoDate` from `@core/utils/date.util` (never `toISOString()`).
+  Filtering a UTC `datetime` by the user's days: send instants, `[local midnight of From, local midnight of To + 1)`
+  (`AppUserQuery.PasswordUpdatedFrom/Before`, built in `AppUserService.query()`), and compare in UTC.
 - List session keys: `{entity}-list-filters`, `{entity}-list-sort`, `{entity}-list-page` (`@core/utils/session-state`).
 
 ## Auth

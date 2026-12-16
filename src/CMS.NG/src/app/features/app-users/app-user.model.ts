@@ -26,7 +26,10 @@ export interface AppUserRequest {
   roleIds: string[];
 }
 
-/** 使用者 — search DTO (POST /query). Dates are 'yyyy-MM-dd', inclusive. */
+/**
+ * 使用者 — search filters, as the list keeps them (session storage). Dates are the user's local days,
+ * 'yyyy-MM-dd', inclusive; AppUserService.query() turns them into the instants the API compares.
+ */
 export interface AppUserQuery {
   keyword?: string | null;
   isActive?: boolean | null;

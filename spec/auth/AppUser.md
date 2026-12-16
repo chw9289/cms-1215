@@ -109,8 +109,9 @@ Inbound navigation from the AppRole feature (modify AppRole detail):
 - **isActive**: bool? — exact match; tri-state `p-select` 是 / 否 with `showClear` (cleared = 全部)
 - **roleId**: string? — `EXISTS (SELECT 1 FROM AppUserRole ur WHERE ur.UserId = u.UserId AND ur.RoleId = @RoleId)`;
   dropdown from `/api/lookups/app-roles`, label `RoleName (RoleId)`, ordered by `RoleId`
-- **PasswordUpdatedTime date range**: `PasswordUpdatedFrom` / `PasswordUpdatedTo` (`DateOnly?`, inclusive):
-  `u.PasswordUpdatedTime >= @From` and `u.PasswordUpdatedTime < DATEADD(day, 1, @To)`
+- **PasswordUpdatedTime date range**: the user picks local days; `PasswordUpdatedTime` is UTC, so the browser sends
+  instants `PasswordUpdatedFrom` (local midnight of the first day) / `PasswordUpdatedBefore` (local midnight of the day
+  after the last), `DateTimeOffset?`: `u.PasswordUpdatedTime >= @From` and `u.PasswordUpdatedTime < @Before`, both in UTC
 
 ---
 
@@ -179,8 +180,8 @@ public class AppUserQuery
     public string? Keyword { get; set; }
     public bool? IsActive { get; set; }
     public string? RoleId { get; set; }
-    public DateOnly? PasswordUpdatedFrom { get; set; }
-    public DateOnly? PasswordUpdatedTo { get; set; }
+    public DateTimeOffset? PasswordUpdatedFrom { get; set; }   // instant, inclusive
+    public DateTimeOffset? PasswordUpdatedBefore { get; set; } // instant, exclusive
 }
 
 public class AppRoleLookup { public int Pkid; public string RoleId; public string RoleName; }

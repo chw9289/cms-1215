@@ -46,14 +46,13 @@ public class AppUserRepository(IDbConnectionFactory db) : IAppUserRepository
         if (query.PasswordUpdatedFrom.HasValue)
         {
             sql.Append(" AND u.PasswordUpdatedTime >= @PasswordUpdatedFrom");
-            p.Add("PasswordUpdatedFrom", query.PasswordUpdatedFrom.Value.ToDateTime(TimeOnly.MinValue), DbType.DateTime);
+            // PasswordUpdatedTime is UTC (GETUTCDATE()): compare in UTC.
+            p.Add("PasswordUpdatedFrom", query.PasswordUpdatedFrom.Value.UtcDateTime, DbType.DateTime);
         }
-        if (query.PasswordUpdatedTo.HasValue)
+        if (query.PasswordUpdatedBefore.HasValue)
         {
-            // inclusive end date: anything before the start of the following day
-            sql.Append(" AND u.PasswordUpdatedTime < @PasswordUpdatedToExclusive");
-            p.Add("PasswordUpdatedToExclusive",
-                query.PasswordUpdatedTo.Value.AddDays(1).ToDateTime(TimeOnly.MinValue), DbType.DateTime);
+            sql.Append(" AND u.PasswordUpdatedTime < @PasswordUpdatedBefore");
+            p.Add("PasswordUpdatedBefore", query.PasswordUpdatedBefore.Value.UtcDateTime, DbType.DateTime);
         }
         sql.Append(OrderBy);
 

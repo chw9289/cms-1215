@@ -83,18 +83,49 @@ public class AppUsersControllerTests : IDisposable
     public async Task Query_ByRoleId(string roleId, string[] expected)
         => Assert.Equal(expected, (await QueryAsync(new AppUserQuery { RoleId = roleId })).Select(u => u.UserId));
 
-    [Fact]
-    public async Task Query_ByPasswordUpdatedRange_IsInclusiveOfWholeEndDay()
-    {
-        // helen was updated 2026-03-05 23:30 → included when To = 2026-03-05
-        var users = await QueryAsync(new AppUserQuery
-        {
-            PasswordUpdatedFrom = new DateOnly(2026, 3, 5), PasswordUpdatedTo = new DateOnly(2026, 3, 5),
-        });
-        Assert.Equal(["helen"], users.Select(u => u.UserId));
+    // PasswordUpdatedTime is stored in UTC; the browser sends the bounds of the user's local days as instants.
+    // helen: 2026-03-05 23:30 UTC = 2026-03-06 07:30 in Taipei (+08:00).
 
-        var upTo = await QueryAsync(new AppUserQuery { PasswordUpdatedTo = new DateOnly(2026, 3, 4) });
-        Assert.Equal(["admin@example.com"], upTo.Select(u => u.UserId)); // null times never match a range
+    [Fact]
+    public async Task Query_ByPasswordUpdatedRange_MatchesTheLocalDayTheBrowserMeant()
+    {
+        // Taipei's 2026-03-06 = [2026-03-05 16:00 UTC, 2026-03-06 16:00 UTC)
+        var taipeiMarch6 = await QueryAsync(new AppUserQuery
+        {
+            PasswordUpdatedFrom = new DateTimeOffset(2026, 3, 6, 0, 0, 0, TimeSpan.FromHours(8)),
+            PasswordUpdatedBefore = new DateTimeOffset(2026, 3, 7, 0, 0, 0, TimeSpan.FromHours(8)),
+        });
+        Assert.Equal(["helen"], taipeiMarch6.Select(u => u.UserId));
+
+        // ...and not on Taipei's 2026-03-05, although that is the UTC date
+        var taipeiMarch5 = await QueryAsync(new AppUserQuery
+        {
+            PasswordUpdatedFrom = new DateTimeOffset(2026, 3, 5, 0, 0, 0, TimeSpan.FromHours(8)),
+            PasswordUpdatedBefore = new DateTimeOffset(2026, 3, 6, 0, 0, 0, TimeSpan.FromHours(8)),
+        });
+        Assert.Empty(taipeiMarch5);
+    }
+
+    [Fact]
+    public async Task Query_PasswordUpdatedBefore_IsExclusive_AndNullTimesNeverMatch()
+    {
+        var at = new DateTimeOffset(2026, 3, 5, 23, 30, 0, TimeSpan.Zero);
+
+        Assert.Equal(["admin@example.com"], (await QueryAsync(new AppUserQuery { PasswordUpdatedBefore = at })).Select(u => u.UserId));
+        Assert.Equal(["helen"], (await QueryAsync(new AppUserQuery { PasswordUpdatedFrom = at })).Select(u => u.UserId));
+        Assert.Equal(["admin@example.com", "helen"],
+            (await QueryAsync(new AppUserQuery { PasswordUpdatedBefore = at.AddSeconds(1) })).Select(u => u.UserId).Order());
+    }
+
+    [Fact]
+    public async Task Query_AcceptsIsoInstantsInAnyOffset()
+    {
+        var res = await _client.PostAsync($"{Url}/query", new StringContent(
+            """{"passwordUpdatedFrom":"2026-03-05T16:00:00.000Z","passwordUpdatedBefore":"2026-03-07T00:00:00+08:00"}""",
+            System.Text.Encoding.UTF8, "application/json"));
+
+        res.EnsureSuccessStatusCode();
+        Assert.Equal(["helen"], (await res.Content.ReadFromJsonAsync<List<AppUser>>())!.Select(u => u.UserId));
     }
 
     // ---------- View ----------
