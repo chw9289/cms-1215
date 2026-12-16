@@ -4,10 +4,11 @@ import { Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { Confirmation, ConfirmationService } from 'primeng/api';
 import { LookupService } from '@core/services/lookup.service';
+import { loadImage, referenceQrDataUrl } from '@core/testing/qr-testing';
 import { clickPButton, provideTestingDefaults } from '@core/testing/test-providers';
 import { CourseService } from '../course.service';
 import { sampleCourse } from '../course.testing';
-import { CourseDetail } from './course-detail';
+import { CourseDetail, courseShowUrl } from './course-detail';
 
 describe('CourseDetail', () => {
   const course = sampleCourse({ pkid: 3 });
@@ -129,6 +130,62 @@ describe('CourseDetail', () => {
 
     expect(text('title')).toBe('Azure 雲端基礎');
     expect(chips('jobCategories')).toEqual(['#2', '#1']);
+  });
+
+  describe('QR code (基本資料)', () => {
+    const qrCard = () => node('qr')?.closest('section')?.querySelector('h2')?.textContent?.trim();
+    const canvasUrl = () => el.querySelector<HTMLCanvasElement>('[data-testid="qr-canvas"]')!.toDataURL('image/png');
+
+    it('builds the public course URL from pkid and CourseId', () => {
+      expect(courseShowUrl({ pkid: 3, courseId: 'AZ-900' })).toBe('https://www.uuu.com.tw/Course/Show/3/AZ-900');
+      expect(courseShowUrl({ pkid: 7, courseId: 'C# 101/A' })).toBe('https://www.uuu.com.tw/Course/Show/7/C%23%20101%2FA');
+    });
+
+    it('encodes the course URL and is placed in the 基本資料 card', async () => {
+      await create('3');
+
+      const expected = 'https://www.uuu.com.tw/Course/Show/3/AZ-900';
+      expect(qrCard()).toBe('基本資料');
+      expect(text('qr-url')).toBe(expected);
+      expect(canvasUrl()).toBe(referenceQrDataUrl(expected));
+    });
+
+    it('uses the record pkid/CourseId, not the route param', async () => {
+      service.getById.and.returnValue(of({ ...course, pkid: 42, courseId: 'MS-102' }));
+      await create('42');
+
+      expect(canvasUrl()).toBe(referenceQrDataUrl('https://www.uuu.com.tw/Course/Show/42/MS-102'));
+      expect(text('qr-title')).toBe('MS-102');
+    });
+
+    it('shows CourseId as the QR title', async () => {
+      await create();
+
+      expect(text('qr-title')).toBe('AZ-900');
+    });
+
+    it('downloads the QR code as a PNG image named after the CourseId', async () => {
+      await create();
+      const captured: { link?: HTMLAnchorElement } = {};
+      spyOn(HTMLAnchorElement.prototype, 'click').and.callFake(function (this: HTMLAnchorElement) {
+        if (this.hasAttribute('download')) captured.link = this;
+      });
+
+      clickPButton(el, 'qr-download-btn');
+
+      expect(captured.link?.download).toBe('AZ-900.png');
+      expect(captured.link?.href).toMatch(/^data:image\/png;base64,/);
+      const img = await loadImage(captured.link!.href);
+      expect(img.width).toBeGreaterThan(0);
+      expect(img.height).toBeGreaterThan(img.width);
+    });
+
+    it('is not shown when the course is not found', async () => {
+      service.getById.and.returnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+      await create('99');
+
+      expect(node('qr')).toBeNull();
+    });
   });
 
   it('shows a not-found message when the course does not exist', async () => {

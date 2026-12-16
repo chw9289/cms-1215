@@ -7,9 +7,15 @@ import { ButtonModule } from 'primeng/button';
 import {
   CertificationLookup, JobCategoryLookup, LookupService, certificationLabel,
 } from '@core/services/lookup.service';
+import { QrCode } from '@core/components/qr-code/qr-code';
 import { escapeHtml } from '@core/utils/html';
 import { Course } from '../course.model';
 import { CourseService } from '../course.service';
+
+/** Public course page encoded in the 基本資料 QR code. */
+export function courseShowUrl(c: Pick<Course, 'pkid' | 'courseId'>): string {
+  return `https://www.uuu.com.tw/Course/Show/${c.pkid}/${encodeURIComponent(c.courseId)}`;
+}
 
 /** Long-text fields shown in the 課程內容 card, in display order. */
 export const CONTENT_FIELDS: { key: keyof Course; label: string }[] = [
@@ -25,7 +31,7 @@ export const CONTENT_FIELDS: { key: keyof Course; label: string }[] = [
 
 @Component({
   selector: 'app-course-detail',
-  imports: [DecimalPipe, RouterLink, ButtonModule],
+  imports: [DecimalPipe, RouterLink, ButtonModule, QrCode],
   templateUrl: './course-detail.html',
   styleUrl: './course-detail.scss',
 })
@@ -43,6 +49,7 @@ export class CourseDetail implements OnInit {
   protected readonly loading = signal(true);
   protected readonly notFound = signal(false);
   protected readonly contentFields = CONTENT_FIELDS;
+  protected readonly showUrl = courseShowUrl;
 
   private readonly certifications = signal<CertificationLookup[]>([]);
   private readonly jobCategories = signal<JobCategoryLookup[]>([]);

@@ -1,5 +1,15 @@
 .long-text { white-space: pre-line; }
 
+/* 基本資料: fields on the left, QR code on the right (stacks on narrow screens). */
+.basic-layout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 1.5rem;
+
+  .detail-grid { flex: 1 1 24rem; }
+}
+
 .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 
 .chip {

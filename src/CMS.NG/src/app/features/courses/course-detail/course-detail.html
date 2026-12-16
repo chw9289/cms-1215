@@ -21,34 +21,37 @@
 } @else if (course(); as c) {
   <section class="page-card">
     <h2>基本資料</h2>
-    <dl class="detail-grid">
-      <dt>主代碼</dt><dd data-testid="pkid">{{ c.pkid }}</dd>
-      <dt>課程名稱</dt><dd data-testid="title">{{ c.title }}</dd>
-      <dt>原廠課程名稱</dt>
-      <dd data-testid="officialTitle">
-        @if (c.officialTitle) { {{ c.officialTitle }} } @else { <span class="muted">—</span> }
-      </dd>
-      <dt>簡介代碼</dt><dd data-testid="courseId">{{ c.courseId }}</dd>
-      <dt>科目代碼</dt><dd data-testid="prodCourseId">{{ c.prodCourseId }}</dd>
-      <dt>友善網址</dt><dd data-testid="friendlyUrl">{{ c.friendlyUrl }}</dd>
-      <dt>顯示順序</dt><dd data-testid="displayOrder">{{ c.displayOrder }}</dd>
-      <dt>原廠</dt>
-      <dd data-testid="partner">
-        <a [routerLink]="['/partners', c.partnerPkid]">{{ c.partner?.name ?? c.partnerPkid }}</a>
-      </dd>
-      <dt>課程群組</dt>
-      <dd data-testid="courseGroup">
-        @if (c.courseGroupPkid !== null) {
-          <a [routerLink]="['/course-groups', c.courseGroupPkid]">{{ c.courseGroup?.description ?? c.courseGroupPkid }}</a>
-        } @else {
-          <span class="muted">—</span>
-        }
-      </dd>
-      <dt>上架狀態</dt>
-      <dd data-testid="publishStatus">
-        <a [routerLink]="['/publish-statuses', c.publishStatusPkid]">{{ c.publishStatus?.description ?? c.publishStatusPkid }}</a>
-      </dd>
-    </dl>
+    <div class="basic-layout">
+      <dl class="detail-grid">
+        <dt>主代碼</dt><dd data-testid="pkid">{{ c.pkid }}</dd>
+        <dt>課程名稱</dt><dd data-testid="title">{{ c.title }}</dd>
+        <dt>原廠課程名稱</dt>
+        <dd data-testid="officialTitle">
+          @if (c.officialTitle) { {{ c.officialTitle }} } @else { <span class="muted">—</span> }
+        </dd>
+        <dt>簡介代碼</dt><dd data-testid="courseId">{{ c.courseId }}</dd>
+        <dt>科目代碼</dt><dd data-testid="prodCourseId">{{ c.prodCourseId }}</dd>
+        <dt>友善網址</dt><dd data-testid="friendlyUrl">{{ c.friendlyUrl }}</dd>
+        <dt>顯示順序</dt><dd data-testid="displayOrder">{{ c.displayOrder }}</dd>
+        <dt>原廠</dt>
+        <dd data-testid="partner">
+          <a [routerLink]="['/partners', c.partnerPkid]">{{ c.partner?.name ?? c.partnerPkid }}</a>
+        </dd>
+        <dt>課程群組</dt>
+        <dd data-testid="courseGroup">
+          @if (c.courseGroupPkid !== null) {
+            <a [routerLink]="['/course-groups', c.courseGroupPkid]">{{ c.courseGroup?.description ?? c.courseGroupPkid }}</a>
+          } @else {
+            <span class="muted">—</span>
+          }
+        </dd>
+        <dt>上架狀態</dt>
+        <dd data-testid="publishStatus">
+          <a [routerLink]="['/publish-statuses', c.publishStatusPkid]">{{ c.publishStatus?.description ?? c.publishStatusPkid }}</a>
+        </dd>
+      </dl>
+      <app-qr-code data-testid="qr" [value]="showUrl(c)" [title]="c.courseId" />
+    </div>
   </section>
 
   <section class="page-card">
