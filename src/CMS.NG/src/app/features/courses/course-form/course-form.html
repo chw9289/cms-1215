@@ -1,5 +1,5 @@
 <form [formGroup]="form" (ngSubmit)="save()" novalidate>
-  <header class="page-header">
+  <header class="page-header form-toolbar" data-testid="form-toolbar">
     <div class="title"><h1>{{ isEdit() ? '編輯課程' : '新增課程' }}</h1></div>
     <div class="actions">
       <p-button label="取消" icon="pi pi-times" severity="secondary" data-testid="cancel-btn" (onClick)="cancel()" />

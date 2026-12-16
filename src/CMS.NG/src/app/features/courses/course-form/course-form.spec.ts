@@ -79,6 +79,26 @@ describe('CourseForm', () => {
     spyOn(router, 'navigate').and.resolveTo(true);
   });
 
+  describe('action toolbar', () => {
+    for (const [mode, id] of [['add', undefined], ['edit', '2']] as const) {
+      it(`is pinned (sticky, above the fields) with Save and Cancel in ${mode} mode`, async () => {
+        await create(id);
+
+        const toolbar = el.querySelector<HTMLElement>('[data-testid="form-toolbar"]')!;
+        expect(toolbar).withContext('toolbar').not.toBeNull();
+        expect(toolbar).toBe(el.querySelector('form')!.firstElementChild as HTMLElement);
+
+        const style = getComputedStyle(toolbar);
+        expect(style.position).toBe('sticky');
+        expect(style.top).toBe('0px');
+        expect(Number(style.zIndex)).toBeGreaterThan(0);
+
+        expect(toolbar.querySelector('[data-testid="save-btn"]')).withContext('save').not.toBeNull();
+        expect(toolbar.querySelector('[data-testid="cancel-btn"]')).withContext('cancel').not.toBeNull();
+      });
+    }
+  });
+
   describe('add mode', () => {
     beforeEach(() => create());
 

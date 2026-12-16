@@ -1,3 +1,18 @@
+/*
+ * Pin the Save/Cancel toolbar to the top of the content column while the form
+ * scrolls beneath it. Sticky (not fixed) keeps it inside <main class="content">,
+ * so it never spans the sidebar. z-index only needs to beat the form fields;
+ * PrimeNG overlays (selects, datepickers, toasts) are appended to <body> with
+ * z-index 1000+ and still open above it.
+ */
+.form-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  flex-wrap: wrap;
+  box-shadow: 0 2px 6px rgb(15 23 42 / 0.08);
+}
+
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
