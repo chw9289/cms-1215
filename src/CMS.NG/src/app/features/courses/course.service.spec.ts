@@ -45,6 +45,17 @@ describe('CourseService', () => {
     req.flush(course);
   });
 
+  it('downloadPdf() GETs /courses/{pkid}/pdf as a blob', () => {
+    const pdf = new Blob(['%PDF-1.7'], { type: 'application/pdf' });
+    let received: Blob | undefined;
+    service.downloadPdf(3).subscribe((r) => (received = r));
+    const req = http.expectOne(`${url}/3/pdf`);
+    expect(req.request.method).toBe('GET');
+    expect(req.request.responseType).toBe('blob');
+    req.flush(pdf);
+    expect(received).toBe(pdf);
+  });
+
   it('create() POSTs the request and returns the created course (with its new pkid)', () => {
     service.create(request).subscribe((r) => expect(r.pkid).toBe(4));
     const req = http.expectOne(url);

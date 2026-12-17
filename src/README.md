@@ -54,6 +54,15 @@ Errors from both the API and the Angular app go to one daily file, `src/CMS.API/
 - Assigned users (`AppUserRole`, n-n) are edited with a multiselect and saved delete-then-reinsert in the same transaction as the role.
 - Delete removes the role's `AppUserRole` rows first.
 
+### Course sheet PDF — 課程管理 Course › 課程明細 › 下載 PDF
+
+- Design, library spike and decisions: `docs/designs/course-pdf-download.md`.
+- API: `GET /api/courses/{pkid}/pdf` (any signed-in user; any publish status; 404 unknown pkid) returns the 課程簡章 as `application/pdf`.
+- What customers see is decided in one place, `CourseSheet.From` (`Models/CourseSheet.cs`): title, official title, partner, 時數 / 定價 / 點數, the six content texts, the public link (QR code). `CourseSheetPdfRenderer` only ever gets a `CourseSheet`. To show another field, add it there and to `CourseSheetTests`.
+- Renderer: PDFsharp with the bundled Noto Sans TC (`src/CMS.API/Fonts`, embedded in the assembly, SIL OFL). Wrapping and page breaks are hand-written (PDFsharp draws single lines). A character the font lacks is drawn as □ and logged as a warning with the course pkid.
+- Public course link: `CourseLink.Show` (site address in `PublicSite:BaseUrl`) and Angular's `courseShowUrl` are two copies of one rule, pinned to the same example links in `CourseLinkTests` and `course-detail.spec.ts`.
+- Angular: `CourseService.downloadPdf`, 下載 PDF on `CourseDetail`; the file is named `<課程名稱>.pdf` by the browser side (`safeFileName`, `saveBlob` in `@core/utils/download`).
+
 ### Menu — 系統管理 Admin › 選單管理 Menu / 選單權限 Menu Auth
 
 - Schema + seed: `database/menu.sql` (`MenuGroup`, `MenuItem`, `AppRoleMenuItem`); safe to re-run. Spec: `spec/menu/menu.spec.md`; decision: `docs/adr/0001-menu-grants-are-ui-authorization.md`.

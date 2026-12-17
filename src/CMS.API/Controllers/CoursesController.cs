@@ -1,12 +1,15 @@
 using CMS.API.Models;
 using CMS.API.Repositories;
+using CMS.API.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 
 namespace CMS.API.Controllers;
 
 [ApiController]
 [Route("api/courses")]
-public class CoursesController(ICourseRepository repo) : ControllerBase
+public class CoursesController(ICourseRepository repo, CourseSheetPdfRenderer sheetRenderer,
+    IOptions<PublicSiteOptions> publicSite, TimeProvider clock, ILogger<CoursesController> logger) : ControllerBase
 {
     private const string InvalidReferenceMessage = "原廠、課程群組、上架狀態、相關認證或職務類別不存在";
 
@@ -23,6 +26,26 @@ public class CoursesController(ICourseRepository repo) : ControllerBase
     {
         var course = await repo.GetByIdAsync(id);
         return course is null ? NotFound() : Ok(course);
+    }
+
+    /// <summary>課程簡章: a customer-ready PDF of the course (see <see cref="CourseSheet"/> for what it may show).
+    /// Any existing course, whatever its publish status. The Angular app names the saved file itself; the
+    /// attachment name here is for Swagger and direct use.</summary>
+    [HttpGet("{id:int}/pdf")]
+    public async Task<IActionResult> GetPdf(int id)
+    {
+        var course = await repo.GetByIdAsync(id);
+        if (course is null) return NotFound();
+
+        var link = CourseLink.Show(publicSite.Value.BaseUrl, course.Pkid, course.CourseId);
+        var sheet = CourseSheet.From(course, link, TokenCost.TaipeiToday(clock));
+        var pdf = sheetRenderer.Render(sheet);
+        if (pdf.UnsupportedCharacters.Count > 0)
+        {
+            logger.LogWarning("Course sheet PDF for course {Pkid}: no glyph for {Characters}; drawn as {Placeholder}",
+                id, string.Join(" ", pdf.UnsupportedCharacters), CourseSheetPdfRenderer.MissingGlyph);
+        }
+        return File(pdf.Content, "application/pdf", SheetFileName(sheet.Title));
     }
 
     [HttpPost]
@@ -93,6 +116,14 @@ public class CoursesController(ICourseRepository repo) : ControllerBase
         r.OtherInfo = NullIfBlank(r.OtherInfo);
         r.CertificationPkids = r.CertificationPkids.Distinct().ToList();
         r.JobCategoryPkids = r.JobCategoryPkids.Distinct().ToList();
+    }
+
+    /// <summary>The course title with the characters Windows / macOS refuse in file names replaced, plus .pdf.</summary>
+    private static string SheetFileName(string title)
+    {
+        char[] invalid = [.. Path.GetInvalidFileNameChars(), '"', '<', '>', '|', ':', '*', '?', '\\', '/'];
+        var name = string.Join("_", title.Split(invalid, StringSplitOptions.RemoveEmptyEntries)).Trim();
+        return (name.Length == 0 ? "course" : name) + ".pdf";
     }
 
     private static string? NullIfBlank(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();

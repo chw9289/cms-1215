@@ -32,6 +32,12 @@ builder.Services.AddScoped<IApiKeyRepository, ApiKeyRepository>();
 builder.Services.AddScoped<ITokenUsageRepository, TokenUsageRepository>();
 builder.Services.AddSingleton(TimeProvider.System);
 
+// Course sheet PDF (GET /api/courses/{id}/pdf): fonts loaded once here, so a build without them fails at startup.
+CourseSheetFonts.Register();
+builder.Services.AddSingleton<CourseSheetPdfRenderer>();
+builder.Services.AddOptions<PublicSiteOptions>().BindConfiguration(PublicSiteOptions.Section)
+    .ValidateDataAnnotations().ValidateOnStart();
+
 // JWT bearer auth: every endpoint requires a valid token unless marked [AllowAnonymous] (only POST /api/auth/login).
 builder.Services.AddHttpContextAccessor();
 // API keys (X-Api-Key) only on endpoints that name the scheme: PUT /api/token-usage-reports/{sessionId}.
