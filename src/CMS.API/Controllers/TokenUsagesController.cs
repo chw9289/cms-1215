@@ -6,7 +6,10 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace CMS.API.Controllers;
 
-/// <summary>Token 使用量 page: daily usage per user + date + project + model. Admins see everyone, others only themselves.</summary>
+/// <summary>
+/// Token 使用量 page: daily usage per user + date + project + model, and per agent type when asked
+/// (<see cref="TokenUsageQuery.GroupByAgent"/>). Admins see everyone, others only themselves.
+/// </summary>
 [ApiController]
 [Route("api/token-usages")]
 public class TokenUsagesController(ITokenUsageRepository repo, IAuthorizationService authorization) : ControllerBase
@@ -30,8 +33,12 @@ public class TokenUsagesController(ITokenUsageRepository repo, IAuthorizationSer
             ? (string.IsNullOrWhiteSpace(query.UserId) ? null : query.UserId.Trim())
             : User.FindFirst(AccessTokenService.UserIdClaim)!.Value;
 
-        var rows = (await repo.QueryAsync(query.From!.Value, query.To!.Value, userId,
-            query.Project?.Trim(), string.IsNullOrWhiteSpace(query.Model) ? null : query.Model.Trim())).ToList();
+        var rows = (await repo.QueryAsync(new TokenUsageFilter(
+            query.From!.Value, query.To!.Value, userId,
+            query.Project?.Trim(),
+            string.IsNullOrWhiteSpace(query.Model) ? null : query.Model.Trim(),
+            string.IsNullOrWhiteSpace(query.AgentType) ? null : query.AgentType.Trim(),
+            query.GroupByAgent))).ToList();
         return Ok(new TokenUsageResult
         {
             Rows = rows,

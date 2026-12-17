@@ -49,6 +49,14 @@ public class TokenUsageReportsControllerTests : IAsyncLifetime
             cacheReadTokens = read, outputTokens = output,
         };
 
+    /// <summary>An entry that sends agentType (Entry() leaves it out, like a hook from before #28).</summary>
+    private static object AgentEntry(string? agentType, string model = "claude-opus-5-5", long input = 1000, long output = 500)
+        => new
+        {
+            usageDate = Today.ToString("yyyy-MM-dd"), model, agentType,
+            inputTokens = input, cacheWrite5mTokens = 0L, cacheWrite1hTokens = 0L, cacheReadTokens = 0L, outputTokens = output,
+        };
+
     private static object Report(params object[] usage) => new { project = "chw9289/cms-1215", usage };
 
     private Task<HttpResponseMessage> PutAsync(object body, string? key = null, string session = Session, string? bearer = null)
@@ -287,6 +295,95 @@ public class TokenUsageReportsControllerTests : IAsyncLifetime
         var usage = Enumerable.Range(0, 101).Select(i => Entry(Today.AddDays(-(i % 80)), i < 80 ? "claude-opus-5-5" : "claude-haiku-5-5")).ToArray();
         var errors = await ErrorsAsync(await PutAsync(Report(usage)));
         Assert.Equal([TokenUsageMessages.UsageTooMany], errors["usage"]);
+    }
+
+    // ---------- agent types (#28) ----------
+
+    [Fact]
+    public async Task Put_EntryWithoutAgentType_IsStoredAsMain()
+    {
+        Assert.Equal(HttpStatusCode.NoContent, (await PutAsync(Report(Entry()))).StatusCode);
+        Assert.Equal(AgentTypes.Main, Assert.Single(_factory.TokenUsage.Stored).Row.AgentType);
+    }
+
+    [Fact]
+    public async Task Put_NullAgentType_IsStoredAsMain()
+    {
+        Assert.Equal(HttpStatusCode.NoContent, (await PutAsync(Report(AgentEntry(null)))).StatusCode);
+        Assert.Equal(AgentTypes.Main, Assert.Single(_factory.TokenUsage.Stored).Row.AgentType);
+    }
+
+    [Fact]
+    public async Task Put_AgentType_IsStoredTrimmed()
+    {
+        Assert.Equal(HttpStatusCode.NoContent, (await PutAsync(Report(AgentEntry("  Explore ")))).StatusCode);
+        Assert.Equal("Explore", Assert.Single(_factory.TokenUsage.Stored).Row.AgentType);
+    }
+
+    [Fact]
+    public async Task Put_SameDateAndModel_WithDifferentAgentTypes_StoresARowPerAgentType()
+    {
+        var res = await PutAsync(Report(Entry(), AgentEntry("Explore"), AgentEntry("general-purpose"), AgentEntry("my-custom-agent")));
+
+        Assert.Equal(HttpStatusCode.NoContent, res.StatusCode);
+        Assert.Equal(["Explore", "general-purpose", "main", "my-custom-agent"],
+            _factory.TokenUsage.Stored.Select(s => s.Row.AgentType).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task Put_DuplicateDateModelAndAgentType_IgnoringCase_Returns400()
+    {
+        var errors = await ErrorsAsync(await PutAsync(Report(AgentEntry("Explore"), AgentEntry("explore"))));
+        Assert.Equal([TokenUsageMessages.DuplicateEntry], errors["usage[1].model"]);
+        Assert.Empty(_factory.TokenUsage.Stored);
+    }
+
+    [Fact]
+    public async Task Put_MissingAgentTypeAndMain_AreTheSameAgentType_Returns400()
+    {
+        var errors = await ErrorsAsync(await PutAsync(Report(Entry(), AgentEntry("main"))));
+        Assert.Equal([TokenUsageMessages.DuplicateEntry], errors["usage[1].model"]);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task Put_BlankAgentType_Returns400(string agentType)
+    {
+        var errors = await ErrorsAsync(await PutAsync(Report(AgentEntry(agentType))));
+        Assert.Equal([TokenUsageMessages.AgentTypeBlank], errors["usage[0].agentType"]);
+    }
+
+    [Fact]
+    public async Task Put_AgentTypeOver100Chars_Returns400_But100IsAccepted()
+    {
+        var errors = await ErrorsAsync(await PutAsync(Report(AgentEntry(new string('a', 101)))));
+        Assert.Equal([TokenUsageMessages.AgentTypeTooLong], errors["usage[0].agentType"]);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await PutAsync(Report(AgentEntry(new string('a', 100))))).StatusCode);
+    }
+
+    [Fact]
+    public async Task Put_ReplacesRowsStoredBeforeAgentTypes()
+    {
+        // As left by a report from before #28: everything under main.
+        _factory.TokenUsage.Add(Session, "dev1", "chw9289/cms-1215",
+            new TokenUsageRow { UsageDate = Today, Model = "claude-opus-5-5", InputTokens = 1500, OutputTokens = 900, CostUsd = 1m });
+
+        var res = await PutAsync(Report(AgentEntry("main", input: 1000), AgentEntry("Explore", input: 500)));
+
+        Assert.Equal(HttpStatusCode.NoContent, res.StatusCode);
+        Assert.Equal(["Explore 500", "main 1000"],
+            _factory.TokenUsage.Stored.Select(s => $"{s.Row.AgentType} {s.Row.InputTokens}").Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task Put_AgentTypeDoesNotAffectCost()
+    {
+        await PutAsync(Report(Entry(), AgentEntry("Explore")));
+
+        var costs = _factory.TokenUsage.Stored.Select(s => s.Row.CostUsd).Distinct();
+        Assert.Single(costs);
     }
 
     [Fact]

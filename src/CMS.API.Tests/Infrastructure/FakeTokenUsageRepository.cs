@@ -61,19 +61,22 @@ public class FakeTokenUsageRepository : ITokenUsageRepository
         }
     }
 
-    public Task<IEnumerable<TokenUsageDaily>> QueryAsync(DateOnly from, DateOnly to, string? userId, string? project, string? model)
+    public Task<IEnumerable<TokenUsageDaily>> QueryAsync(TokenUsageFilter f)
     {
         lock (_lock)
         {
             var result = _rows
-                .Where(s => s.Row.UsageDate >= from && s.Row.UsageDate <= to)
-                .Where(s => userId is null || string.Equals(s.UserId, userId, StringComparison.OrdinalIgnoreCase))
-                .Where(s => string.IsNullOrEmpty(project) || s.Project.Contains(project, StringComparison.OrdinalIgnoreCase))
-                .Where(s => string.IsNullOrEmpty(model) || string.Equals(s.Row.Model, model, StringComparison.OrdinalIgnoreCase))
-                .GroupBy(s => (s.UserId, s.Row.UsageDate, s.Project, s.Row.Model))
+                .Where(s => s.Row.UsageDate >= f.From && s.Row.UsageDate <= f.To)
+                .Where(s => f.UserId is null || string.Equals(s.UserId, f.UserId, StringComparison.OrdinalIgnoreCase))
+                .Where(s => string.IsNullOrEmpty(f.Project) || s.Project.Contains(f.Project, StringComparison.OrdinalIgnoreCase))
+                .Where(s => string.IsNullOrEmpty(f.Model) || string.Equals(s.Row.Model, f.Model, StringComparison.OrdinalIgnoreCase))
+                .Where(s => string.IsNullOrEmpty(f.AgentType) || string.Equals(s.Row.AgentType, f.AgentType, StringComparison.OrdinalIgnoreCase))
+                .GroupBy(s => (s.UserId, s.Row.UsageDate, s.Project, s.Row.Model,
+                    AgentType: f.GroupByAgent ? s.Row.AgentType : null))
                 .Select(g => new TokenUsageDaily
                 {
                     UserId = g.Key.UserId, UsageDate = g.Key.UsageDate, Project = g.Key.Project, Model = g.Key.Model,
+                    AgentType = g.Key.AgentType,
                     InputTokens = g.Sum(s => s.Row.InputTokens),
                     CacheWrite5mTokens = g.Sum(s => s.Row.CacheWrite5mTokens),
                     CacheWrite1hTokens = g.Sum(s => s.Row.CacheWrite1hTokens),
@@ -85,8 +88,26 @@ public class FakeTokenUsageRepository : ITokenUsageRepository
                 .ThenBy(d => d.UserId, StringComparer.Ordinal)
                 .ThenBy(d => d.Project, StringComparer.Ordinal)
                 .ThenBy(d => d.Model, StringComparer.Ordinal)
+                .ThenBy(d => d.AgentType == AgentTypes.Main ? 0 : 1)
+                .ThenBy(d => d.AgentType, StringComparer.OrdinalIgnoreCase)
                 .ToList();
             return Task.FromResult<IEnumerable<TokenUsageDaily>>(result);
+        }
+    }
+
+    public Task<IEnumerable<AgentTypeLookup>> GetAgentTypesAsync(string? userId)
+    {
+        lock (_lock)
+        {
+            var result = _rows
+                .Where(s => userId is null || string.Equals(s.UserId, userId, StringComparison.OrdinalIgnoreCase))
+                .Select(s => s.Row.AgentType)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(a => a == AgentTypes.Main ? 0 : 1)
+                .ThenBy(a => a, StringComparer.OrdinalIgnoreCase)
+                .Select(a => new AgentTypeLookup { AgentType = a })
+                .ToList();
+            return Task.FromResult<IEnumerable<AgentTypeLookup>>(result);
         }
     }
 

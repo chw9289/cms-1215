@@ -26,9 +26,15 @@ _Avoid_: disabled, hidden, archived.
 ## Token usage
 
 **Session report** (工作階段回報) — What the Claude Code hook sends when a session ends: the session's token usage,
-split by Taipei date and model, for one project. Stored as `TokenUsage` rows. A new Session report for the same
+split by Taipei date, model and Agent type, for one project. Stored as `TokenUsage` rows. A new Session report for the same
 session replaces the stored one, so a resumed session or a retry never counts twice (see ADR 0002).
 _Avoid_: usage upload, token log, daily report (the daily figures are a view over Session reports).
+
+**Agent type** (代理類型) — Who used the tokens in a Claude Code session: `main` (shown as 主對話) for the main
+conversation, otherwise the subagent's type as Claude Code records it (`Explore`, `general-purpose`, a custom agent's
+name, ...), or `unknown` when that isn't recorded. Usage reported before agent types existed is all `main`.
+_Avoid_: agent name (a forked skill's agent has a name such as `code-review` but its type is `general-purpose`),
+subagent id (one per run, not a category).
 
 **API key** (API 金鑰) — A personal secret a user creates on 我的 API 金鑰 for one machine, so the hook can send
 Session reports without signing in. Accepted only by the Session report endpoint; shown once, stored as a hash;

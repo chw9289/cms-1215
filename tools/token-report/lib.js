@@ -10,6 +10,9 @@ const { execFileSync } = require('child_process');
 const TAIPEI_OFFSET_MS = 8 * 60 * 60 * 1000; // UTC+8, no daylight saving
 const ERROR_BODY_MAX = 500;
 const REQUEST_TIMEOUT_MS = 15000;
+const MAIN_AGENT = 'main';
+const UNKNOWN_AGENT = 'unknown';
+const AGENT_TYPE_MAX = 100;
 
 // ---------- reading the logs ----------
 
@@ -29,8 +32,11 @@ function newState() {
   return { seen: new Set(), buckets: new Map(), cwd: null };
 }
 
-/** Adds every counted response in `lines` (strings) to `state`. Bad lines are ignored. */
-function addLines(state, lines) {
+/**
+ * Adds every counted response in `lines` (strings) to `state`, under `agentType`. Bad lines are ignored.
+ * A response already counted (same message.id, in any file of the session) is not counted again.
+ */
+function addLines(state, lines, agentType = MAIN_AGENT) {
   for (const line of lines) {
     if (!line || !line.trim()) continue;
     let entry;
@@ -70,12 +76,13 @@ function addLines(state, lines) {
       write1h = 0;
     }
 
-    const key = `${date}\u0000${modelName}`;
+    const key = `${date}\u0000${modelName}\u0000${agentType}`;
     let b = state.buckets.get(key);
     if (!b) {
       b = {
         usageDate: date,
         model: modelName,
+        agentType,
         inputTokens: 0,
         cacheWrite5mTokens: 0,
         cacheWrite1hTokens: 0,
@@ -93,19 +100,52 @@ function addLines(state, lines) {
   return state;
 }
 
-/** Buckets from a state, all-zero ones dropped, sorted by date then model. */
+function compareAgentTypes(a, b) {
+  if (a === b) return 0;
+  if (a === MAIN_AGENT) return -1;
+  if (b === MAIN_AGENT) return 1;
+  return a < b ? -1 : 1;
+}
+
+function compareBuckets(a, b) {
+  if (a.usageDate !== b.usageDate) return a.usageDate < b.usageDate ? -1 : 1;
+  if (a.model !== b.model) return a.model < b.model ? -1 : 1;
+  return compareAgentTypes(a.agentType, b.agentType);
+}
+
+/** Buckets from a state, all-zero ones dropped, sorted by date, model, then agent type (main first). */
 function bucketsOf(state) {
   return [...state.buckets.values()]
     .filter(
       (b) =>
         b.inputTokens + b.cacheWrite5mTokens + b.cacheWrite1hTokens + b.cacheReadTokens + b.outputTokens > 0,
     )
-    .sort((a, b) => (a.usageDate === b.usageDate ? (a.model < b.model ? -1 : 1) : a.usageDate < b.usageDate ? -1 : 1));
+    .sort(compareBuckets);
 }
 
-/** Pure: lines of one or more logs -> buckets. */
-function parseTranscriptLines(lines) {
-  return bucketsOf(addLines(newState(), lines));
+/** Pure: lines of one or more logs -> buckets, all under `agentType` (default main). */
+function parseTranscriptLines(lines, agentType = MAIN_AGENT) {
+  return bucketsOf(addLines(newState(), lines, agentType));
+}
+
+/**
+ * Agent type of a log file. A subagent log (`subagents/agent-<id>.jsonl`) takes `agentType` from its sibling
+ * `agent-<id>.meta.json`, or 'unknown' when that file is missing, unreadable or has none. Any other file is 'main'.
+ */
+function agentTypeFor(file) {
+  const name = path.basename(file);
+  if (path.basename(path.dirname(file)) !== 'subagents' || !name.startsWith('agent-') || !name.endsWith('.jsonl')) {
+    return MAIN_AGENT;
+  }
+  const metaPath = path.join(path.dirname(file), `${name.slice(0, -'.jsonl'.length)}.meta.json`);
+  try {
+    const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+    const type = meta && typeof meta.agentType === 'string' ? meta.agentType.trim() : '';
+    if (type) return type.slice(0, AGENT_TYPE_MAX);
+  } catch {
+    // missing or unparsable meta file
+  }
+  return UNKNOWN_AGENT;
 }
 
 function readLines(file) {
@@ -119,7 +159,7 @@ function readLines(file) {
 /** Reads the given log files (missing ones skipped), deduping by message.id across all of them. */
 function summarizeFiles(files) {
   const state = newState();
-  for (const f of files) addLines(state, readLines(f));
+  for (const f of files) addLines(state, readLines(f), agentTypeFor(f));
   return { buckets: bucketsOf(state), cwd: state.cwd };
 }
 
@@ -282,6 +322,7 @@ async function processSession(apiUrl, apiKey, { sessionId, transcriptPath, cwd }
 module.exports = {
   taipeiDate,
   parseTranscriptLines,
+  agentTypeFor,
   summarize,
   sessionFiles,
   normalizeRemote,

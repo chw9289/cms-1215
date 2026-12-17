@@ -1,10 +1,25 @@
-/** One row of vTokenUsageDaily: a user's usage of one model in one project on one Taipei date. */
+/** The main conversation's agent type; every other value is a subagent's type. */
+export const MAIN_AGENT = 'main';
+
+/** 代理類型 for display: main → 主對話, unknown → 未知, anything else as stored. */
+export function agentTypeLabel(agentType: string | null | undefined): string {
+  if (agentType === MAIN_AGENT) return '主對話';
+  if (agentType === 'unknown') return '未知';
+  return agentType ?? '';
+}
+
+/**
+ * A user's usage of one model in one project on one Taipei date (vTokenUsageDaily), summed over agent types,
+ * or for one agent type when the query split by agent.
+ */
 export interface TokenUsageDaily {
   userId: string;
   /** 'yyyy-MM-dd' (Taipei date). */
   usageDate: string;
   project: string;
   model: string;
+  /** Null unless the query had groupByAgent. */
+  agentType: string | null;
   inputTokens: number;
   cacheWrite5mTokens: number;
   cacheWrite1hTokens: number;
@@ -38,4 +53,8 @@ export interface TokenUsageQuery {
   userId: string | null;
   project: string | null;
   model: string | null;
+  /** Exact match. */
+  agentType: string | null;
+  /** One row per agent type as well. */
+  groupByAgent: boolean;
 }

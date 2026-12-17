@@ -4,9 +4,12 @@ GO
   Claude Code token usage reports (spec/token-usage/TokenUsage.md, issue #26).
     AppUserApiKey    - personal API keys; only the SHA-256 hash of a key is stored.
     ModelPrice       - list prices in USD per million tokens, by model and effective date.
-    TokenUsage       - one row per Claude Code session + Taipei date + model; a new report for a session
-                       replaces that session's rows.
-    vTokenUsageDaily - TokenUsage summed per user + date + project + model.
+    TokenUsage       - one row per Claude Code session + Taipei date + model + agent type; a new report for a
+                       session replaces that session's rows.
+    vTokenUsageDaily - TokenUsage summed per user + date + project + model + agent type.
+  Agent types (issue #28): 'main' for the main conversation, otherwise the subagent's type (Explore, ...).
+  A database created before #28 is upgraded in place: AgentType is added with default 'main' (existing rows
+  become 'main'), the session unique index gains AgentType, and IX_TokenUsage_DateUser is rebuilt to include it.
   Safe to run more than once: objects are created only when missing, seed prices only when their
   (Model, EffectiveFrom) row is missing, and the view is CREATE OR ALTER.
   Times are UTC (datetime); UsageDate is the Taipei (UTC+8) date.
@@ -63,6 +66,7 @@ CREATE TABLE [dbo].[TokenUsage](
 	[SessionId] [varchar](64) NOT NULL,
 	[UsageDate] [date] NOT NULL,
 	[Model] [varchar](100) NOT NULL,
+	[AgentType] [nvarchar](100) NOT NULL CONSTRAINT [DF_TokenUsage_AgentType] DEFAULT (N'main'),
 	[UserId] [nvarchar](200) NOT NULL,
 	[Project] [nvarchar](200) NOT NULL,
 	[InputTokens] [bigint] NOT NULL,
@@ -77,18 +81,37 @@ CREATE TABLE [dbo].[TokenUsage](
 ) ON [PRIMARY]
 GO
 
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_TokenUsage_SessionDateModel' AND object_id = OBJECT_ID(N'[dbo].[TokenUsage]'))
-CREATE UNIQUE NONCLUSTERED INDEX [IX_TokenUsage_SessionDateModel] ON [dbo].[TokenUsage] ([SessionId] ASC, [UsageDate] ASC, [Model] ASC)
+-- Upgrade from before #28: add AgentType; existing rows become 'main'.
+IF COL_LENGTH(N'[dbo].[TokenUsage]', N'AgentType') IS NULL
+ALTER TABLE [dbo].[TokenUsage] ADD [AgentType] [nvarchar](100) NOT NULL
+	CONSTRAINT [DF_TokenUsage_AgentType] DEFAULT (N'main') WITH VALUES
+GO
+
+IF EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_TokenUsage_SessionDateModel' AND object_id = OBJECT_ID(N'[dbo].[TokenUsage]'))
+DROP INDEX [IX_TokenUsage_SessionDateModel] ON [dbo].[TokenUsage]
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_TokenUsage_SessionDateModelAgent' AND object_id = OBJECT_ID(N'[dbo].[TokenUsage]'))
+CREATE UNIQUE NONCLUSTERED INDEX [IX_TokenUsage_SessionDateModelAgent] ON [dbo].[TokenUsage]
+	([SessionId] ASC, [UsageDate] ASC, [Model] ASC, [AgentType] ASC)
 GO
 
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_TokenUsage_DateUser' AND object_id = OBJECT_ID(N'[dbo].[TokenUsage]'))
 CREATE NONCLUSTERED INDEX [IX_TokenUsage_DateUser] ON [dbo].[TokenUsage] ([UsageDate] ASC, [UserId] ASC)
-	INCLUDE ([Project], [Model], [InputTokens], [CacheWrite5mTokens], [CacheWrite1hTokens], [CacheReadTokens], [OutputTokens], [CostUsd])
+	INCLUDE ([Project], [Model], [AgentType], [InputTokens], [CacheWrite5mTokens], [CacheWrite1hTokens], [CacheReadTokens], [OutputTokens], [CostUsd])
+ELSE IF NOT EXISTS (
+	SELECT 1 FROM sys.index_columns ic
+	JOIN sys.indexes i ON i.object_id = ic.object_id AND i.index_id = ic.index_id
+	WHERE i.name = N'IX_TokenUsage_DateUser' AND i.object_id = OBJECT_ID(N'[dbo].[TokenUsage]')
+	  AND ic.column_id = COLUMNPROPERTY(OBJECT_ID(N'[dbo].[TokenUsage]'), N'AgentType', 'ColumnId'))
+CREATE NONCLUSTERED INDEX [IX_TokenUsage_DateUser] ON [dbo].[TokenUsage] ([UsageDate] ASC, [UserId] ASC)
+	INCLUDE ([Project], [Model], [AgentType], [InputTokens], [CacheWrite5mTokens], [CacheWrite1hTokens], [CacheReadTokens], [OutputTokens], [CostUsd])
+	WITH (DROP_EXISTING = ON)
 GO
 
 CREATE OR ALTER VIEW [dbo].[vTokenUsageDaily]
 AS
-SELECT UserId, UsageDate, Project, Model,
+SELECT UserId, UsageDate, Project, Model, AgentType,
        SUM(InputTokens)        AS InputTokens,
        SUM(CacheWrite5mTokens) AS CacheWrite5mTokens,
        SUM(CacheWrite1hTokens) AS CacheWrite1hTokens,
@@ -96,7 +119,7 @@ SELECT UserId, UsageDate, Project, Model,
        SUM(OutputTokens)       AS OutputTokens,
        SUM(CostUsd)            AS CostUsd
 FROM [dbo].[TokenUsage]
-GROUP BY UserId, UsageDate, Project, Model
+GROUP BY UserId, UsageDate, Project, Model, AgentType
 GO
 
 /* ---------- Seed: list prices (USD per million tokens) from https://platform.claude.com/docs/en/about-claude/pricing ----------

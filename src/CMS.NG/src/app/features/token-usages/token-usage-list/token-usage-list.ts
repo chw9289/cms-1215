@@ -3,16 +3,17 @@ import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { catchError, of, Subscription } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
+import { CheckboxModule } from 'primeng/checkbox';
 import { DatePickerModule } from 'primeng/datepicker';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TooltipModule } from 'primeng/tooltip';
 import { ADMIN_ROLE, AuthService } from '@core/services/auth.service';
-import { AppUserLookup, LookupService, ModelLookup } from '@core/services/lookup.service';
+import { AgentTypeLookup, AppUserLookup, LookupService, ModelLookup } from '@core/services/lookup.service';
 import { parseIsoDate, toIsoDate } from '@core/utils/date.util';
 import { sessionState } from '@core/utils/session-state';
-import { TokenUsageDaily, TokenUsageQuery, TokenUsageTotals } from '../token-usage.model';
+import { agentTypeLabel, TokenUsageDaily, TokenUsageQuery, TokenUsageTotals } from '../token-usage.model';
 import { TokenUsageService } from '../token-usage.service';
 
 export const FILTERS_KEY = 'token-usage-list-filters';
@@ -23,6 +24,8 @@ interface FilterModel {
   userId: string | null;
   project: string | null;
   model: string | null;
+  agentType: string | null;
+  groupByAgent: boolean;
 }
 
 /** The current month, first to last day (local time; the app's users are in Taipei). */
@@ -33,7 +36,9 @@ export function currentMonth(now = new Date()): { from: Date; to: Date } {
   };
 }
 
-const defaultFilters = (): FilterModel => ({ ...currentMonth(), userId: null, project: null, model: null });
+const defaultFilters = (): FilterModel => ({
+  ...currentMonth(), userId: null, project: null, model: null, agentType: null, groupByAgent: false,
+});
 
 /** Tooltip for 輸入合計: the four kinds of input tokens. */
 export function inputBreakdown(r: Pick<TokenUsageDaily, 'inputTokens' | 'cacheWrite5mTokens' | 'cacheWrite1hTokens' | 'cacheReadTokens'>): string {
@@ -45,7 +50,10 @@ export function inputBreakdown(r: Pick<TokenUsageDaily, 'inputTokens' | 'cacheWr
 /** Token 使用量: daily Claude Code usage. Admins pick any user; everyone else sees only their own rows (the API enforces it). */
 @Component({
   selector: 'app-token-usage-list',
-  imports: [DecimalPipe, FormsModule, ButtonModule, DatePickerModule, InputTextModule, SelectModule, TableModule, TooltipModule],
+  imports: [
+    DecimalPipe, FormsModule, ButtonModule, CheckboxModule, DatePickerModule, InputTextModule, SelectModule, TableModule,
+    TooltipModule,
+  ],
   templateUrl: './token-usage-list.html',
   styleUrl: './token-usage-list.scss',
 })
@@ -64,6 +72,13 @@ export class TokenUsageList implements OnInit {
     this.users().map((u) => ({ userId: u.userId, label: `${u.userId} ${u.userName}` })),
   );
   protected readonly breakdown = inputBreakdown;
+  protected readonly agentTypes = signal<AgentTypeLookup[]>([]);
+  protected readonly agentOptions = computed(() =>
+    this.agentTypes().map((a) => ({ agentType: a.agentType, label: agentTypeLabel(a.agentType) })),
+  );
+  protected readonly agentLabel = agentTypeLabel;
+  /** Whether the rows shown are split by agent (the 代理 column): set by the last search, not by the checkbox alone. */
+  protected readonly splitByAgent = signal(false);
 
   protected filters: FilterModel = defaultFilters();
   /** Shown above the table: why 查詢 did nothing. */
@@ -72,6 +87,7 @@ export class TokenUsageList implements OnInit {
   ngOnInit(): void {
     this.filters = fromQuery(sessionState.get<TokenUsageQuery>(FILTERS_KEY));
     this.lookups.models().pipe(catchError(() => of([] as ModelLookup[]))).subscribe((m) => this.models.set(m));
+    this.lookups.agentTypes().pipe(catchError(() => of([] as AgentTypeLookup[]))).subscribe((a) => this.agentTypes.set(a));
     if (this.isAdmin)
       this.lookups.appUsers().pipe(catchError(() => of([] as AppUserLookup[]))).subscribe((u) => this.users.set(u));
     this.search();
@@ -103,6 +119,7 @@ export class TokenUsageList implements OnInit {
     this.pending = this.service.query(query).subscribe({
       next: (result) => {
         this.rows.set(result.rows);
+        this.splitByAgent.set(query.groupByAgent);
         this.totals.set(result.totals);
         this.loading.set(false);
       },
@@ -118,6 +135,8 @@ function toQuery(f: FilterModel): TokenUsageQuery {
     userId: f.userId?.trim() || null,
     project: f.project?.trim() || null,
     model: f.model?.trim() || null,
+    agentType: f.agentType?.trim() || null,
+    groupByAgent: f.groupByAgent,
   };
 }
 
@@ -130,5 +149,8 @@ function fromQuery(q: TokenUsageQuery | null): FilterModel {
     userId: q.userId ?? null,
     project: q.project ?? null,
     model: q.model ?? null,
+    // Filters saved before #28 have neither.
+    agentType: q.agentType ?? null,
+    groupByAgent: q.groupByAgent === true,
   };
 }
