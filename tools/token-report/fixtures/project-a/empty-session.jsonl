@@ -1,0 +1,2 @@
+{"type":"user","sessionId":"empty-session","cwd":"C:/work/project-a","timestamp":"2026-12-17T05:00:00.000Z","message":{"role":"user","content":"hi"}}
+{"type":"assistant","sessionId":"empty-session","timestamp":"2026-12-17T05:00:01.000Z","message":{"id":"msg_syn","model":"<synthetic>","usage":{"input_tokens":0,"output_tokens":0}}}

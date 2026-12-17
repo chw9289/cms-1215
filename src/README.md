@@ -59,3 +59,13 @@ Errors from both the API and the Angular app go to one daily file, `src/CMS.API/
 - Schema + seed: `database/menu.sql` (`MenuGroup`, `MenuItem`, `AppRoleMenuItem`); safe to re-run. Spec: `spec/menu/menu.spec.md`; decision: `docs/adr/0001-menu-grants-are-ui-authorization.md`.
 - API: `GET /api/menu-groups/mine` (signed in: the caller's menu); Admin only: `GET|POST /api/menu-groups`, `PUT|DELETE /api/menu-groups/{pkid}`, `PUT /api/menu-groups/order`, `PUT /api/menu-groups/{pkid}/item-order`, `POST /api/menu-items`, `PUT|DELETE /api/menu-items/{pkid}`, `GET|PUT /api/app-roles/{pkid}/menu-items`.
 - Angular: `MenuService` (sidebar), `menuGuard` / `landingGuard` (`core/guards/menu.guard.ts`), pages `/menu-groups` (editor) and `/menu-authorizations` (grants), both Admin-only.
+
+### Token usage — 首頁 Home › Token 使用量 Token usage / 我的 API 金鑰 My API keys
+
+- Schema + price seed: `database/token-usage.sql` (`AppUserApiKey`, `ModelPrice`, `TokenUsage`, view `vTokenUsageDaily`); safe to re-run. Menu items in `database/menu.sql` (no grants: grant them to roles on 選單權限). Spec: `spec/token-usage/TokenUsage.md` (#26); decision: `docs/adr/0002-token-usage-session-reports-and-api-keys.md`. Usage by Agent type: spec `spec/custom/AgentTokenUsage/AgentTokenUsage.spec.md` (#28).
+- Hook: `tools/token-report` (Node SessionEnd hook + `backfill.js`; setup in its README). Tests: `node --test "tools/token-report/*.test.js"`.
+- API:
+  - `PUT /api/token-usage-reports/{sessionId}`: **API key only** (`X-Api-Key`, scheme `ApiKey`). Replaces the session's rows; cost from `ModelPrice` on each usage date. Each entry's optional `agentType` defaults to `main` (hooks from before #28). 400 validation, 401 bad or revoked key or inactive user, 409 session of another user.
+  - `GET|POST /api/api-keys`, `DELETE /api/api-keys/{pkid}` (revoke): the caller's own keys; the full key only in the POST response; at most 10 active.
+  - `GET /api/token-usages?from=&to=&userId=&project=&model=&agentType=&groupByAgent=`: daily rows + totals, summed over agent types unless `groupByAgent=true`; `userId` honoured for Admins only, everyone else gets their own rows. `GET /api/lookups/models`; `GET /api/lookups/agent-types` (Admins: everyone's; others: their own).
+- Angular: `/token-usages` (`TokenUsageList`; 代理 filter and 依代理分組 toggle), `/api-keys` (`ApiKeyList`).

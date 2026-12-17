@@ -16,6 +16,24 @@ describe('LookupService', () => {
 
   afterEach(() => http.verify());
 
+  it('agentTypes() GETs /lookups/agent-types', () => {
+    const types = [{ agentType: 'main' }, { agentType: 'Explore' }];
+    service.agentTypes().subscribe((r) => expect(r).toEqual(types));
+
+    const req = http.expectOne(`${environment.apiUrl}/lookups/agent-types`);
+    expect(req.request.method).toBe('GET');
+    req.flush(types);
+  });
+
+  it('models() GETs /lookups/models', () => {
+    const models = [{ model: 'claude-opus-5-5' }];
+    service.models().subscribe((r) => expect(r).toEqual(models));
+
+    const req = http.expectOne(`${environment.apiUrl}/lookups/models`);
+    expect(req.request.method).toBe('GET');
+    req.flush(models);
+  });
+
   it('appUsers() GETs /lookups/app-users', () => {
     const users = [{ pkid: 1, userId: 'helen', userName: 'Helen' }];
     service.appUsers().subscribe((r) => expect(r).toEqual(users));

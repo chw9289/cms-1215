@@ -1,6 +1,7 @@
 using CMS.API.Data;
 using CMS.API.Repositories;
 using CMS.API.Services;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.OpenApi.Models;
@@ -27,10 +28,15 @@ builder.Services.AddScoped<ICourseRepository, CourseRepository>();
 builder.Services.AddScoped<IFeaturedPromoItemRepository, FeaturedPromoItemRepository>();
 builder.Services.AddScoped<ILookupRepository, LookupRepository>();
 builder.Services.AddScoped<IMenuRepository, MenuRepository>();
+builder.Services.AddScoped<IApiKeyRepository, ApiKeyRepository>();
+builder.Services.AddScoped<ITokenUsageRepository, TokenUsageRepository>();
+builder.Services.AddSingleton(TimeProvider.System);
 
 // JWT bearer auth: every endpoint requires a valid token unless marked [AllowAnonymous] (only POST /api/auth/login).
 builder.Services.AddHttpContextAccessor();
-builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+// API keys (X-Api-Key) only on endpoints that name the scheme: PUT /api/token-usage-reports/{sessionId}.
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer()
+    .AddScheme<AuthenticationSchemeOptions, ApiKeyAuthenticationHandler>(ApiKeyAuthentication.SchemeName, null);
 builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
     .Configure<IHttpContextAccessor>(JwtBearerSetup.Configure);
 builder.Services.AddAuthorizationBuilder()
@@ -52,6 +58,14 @@ builder.Services.AddSwaggerGen(options =>
     };
     options.AddSecurityDefinition("Bearer", bearer);
     options.AddSecurityRequirement(new OpenApiSecurityRequirement { [bearer] = [] });
+    // For PUT /api/token-usage-reports/{sessionId}: a key from 我的 API 金鑰.
+    options.AddSecurityDefinition(ApiKeyAuthentication.SchemeName, new OpenApiSecurityScheme
+    {
+        Type = SecuritySchemeType.ApiKey,
+        In = ParameterLocation.Header,
+        Name = ApiKeyAuthentication.HeaderName,
+        Description = "Personal API key (token usage reports only)",
+    });
 });
 
 const string LocalhostCors = "LocalhostCors";

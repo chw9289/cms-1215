@@ -60,11 +60,31 @@ export interface PromotionLookup {
   description: string;
 }
 
+/** A model with a ModelPrice row (Token 使用量 filter). */
+export interface ModelLookup {
+  model: string;
+}
+
+/** An agent type found in the caller's token usage (Token 使用量 filter): 'main' or a subagent's type. */
+export interface AgentTypeLookup {
+  agentType: string;
+}
+
 /** Slim lists for dropdowns: GET /api/lookups/{plural}. */
 @Injectable({ providedIn: 'root' })
 export class LookupService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = `${environment.apiUrl}/lookups`;
+
+  /** Models with a price, by name. */
+  models(): Observable<ModelLookup[]> {
+    return this.http.get<ModelLookup[]>(`${this.baseUrl}/models`);
+  }
+
+  /** Agent types in token usage the caller can see (an Admin: everyone's), 'main' first. */
+  agentTypes(): Observable<AgentTypeLookup[]> {
+    return this.http.get<AgentTypeLookup[]>(`${this.baseUrl}/agent-types`);
+  }
 
   appUsers(): Observable<AppUserLookup[]> {
     return this.http.get<AppUserLookup[]>(`${this.baseUrl}/app-users`);
