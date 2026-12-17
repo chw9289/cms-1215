@@ -30,6 +30,19 @@ cd src/CMS.NG; npm test          # frontend: Karma + Jasmine (ng test)
 - TS path aliases: `@env/*` (environments), `@core/*`, `@features/*`.
 - Sidebar menu: built from the database (`database/menu.sql`), filtered per role by `GET /api/menu-groups/mine`; see `docs/feature-conventions.md` (Layout → Menu item).
 
+## Error logging
+
+Errors from both the API and the Angular app go to one daily file, `src/CMS.API/logs/cms-<yyyyMMdd>.log` (gitignored, last 30 days kept). The console still shows everything. See `docs/setup-notes.md` (Logging and errors) for the settings.
+
+- API: `Services/GlobalExceptionHandler.cs` logs every unhandled exception with method, path, userId and trace id. The caller gets a 500 problem+json that carries only the `traceId`, to search the log for.
+- Angular: `core/errors/global-error-handler.ts` is the app's `ErrorHandler`. It still writes to the browser console, and `ClientErrorService` sends the error to `POST /api/client-errors`, which logs it as `Client error at <route> by <userId>`.
+  - Covers errors in templates, lifecycle hooks, subscriptions without an error callback, window errors and unhandled promise rejections.
+  - Signed-in users only. Errors before login stay in the browser console.
+  - Not sent: failed API calls (the API logs its own 500s, and the rest already show a toast).
+  - Limits: the same error once per 10 s, at most 20 per page load.
+  - Reports skip the HTTP interceptors, so a report that fails is dropped without a toast or a sign-out.
+- Your own code: `ILogger<T>.LogError(ex, ...)` in the API, or `inject(ClientErrorService).report(err)` in Angular for an error you catch but still want logged.
+
 ## Features
 
 ### AppRole — 系統管理 Admin › 角色 AppRole
