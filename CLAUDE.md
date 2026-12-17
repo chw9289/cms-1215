@@ -26,6 +26,7 @@ cd src/CMS.NG; npx ng test --watch=false --browsers=ChromeHeadless
 
 ## Read when needed
 
+- Existing features (endpoints, pages, rules), project layout, error logging: `src/README.md`
 - Feature work (CRUD, list/detail/form, sidebar, lookups): `docs/feature-conventions.md`
 - Writing a feature spec: `spec/feature-spec.template.md`
 - Setup, ports, connection string, package pins, env issues: `docs/setup-notes.md`
