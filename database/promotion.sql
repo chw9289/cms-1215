@@ -1,4 +1,4 @@
-USE [CMS]
+﻿USE [CMS]
 GO
 /****** Object:  Table [dbo].[FeaturedPromoItem]    Script Date: 3/12/2026 3:48:19 PM ******/
 SET ANSI_NULLS ON

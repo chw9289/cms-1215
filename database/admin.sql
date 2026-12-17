@@ -1,4 +1,4 @@
-USE [CMS]
+﻿USE [CMS]
 GO
 /****** Object:  Table [dbo].[AppRole]    Script Date: 3/16/2026 3:57:19 PM ******/
 SET ANSI_NULLS ON
