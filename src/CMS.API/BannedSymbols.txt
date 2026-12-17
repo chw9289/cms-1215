@@ -1,0 +1,2 @@
+P:System.Security.Principal.IIdentity.Name;Identity.Name is the display name (userName claim). Identify the user by User.FindFirst(AccessTokenService.UserIdClaim)
+P:System.Security.Claims.ClaimsIdentity.Name;Identity.Name is the display name (userName claim). Identify the user by User.FindFirst(AccessTokenService.UserIdClaim)
