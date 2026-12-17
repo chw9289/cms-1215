@@ -1,0 +1,34 @@
+<div class="login-page">
+  <form class="login-card" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <header>
+      <h1>CMS</h1>
+      <p class="subtitle">後台管理系統登入</p>
+    </header>
+
+    @if (error(); as message) {
+      <p-message severity="error" data-testid="login-error">{{ message }}</p-message>
+    }
+
+    <div class="form-field">
+      <label for="userId">使用者帳號</label>
+      <input pInputText id="userId" formControlName="userId" maxlength="200" autocomplete="username"
+             placeholder="請輸入使用者帳號" autofocus
+             [class.ng-invalid]="isInvalid('userId')" [class.ng-dirty]="isInvalid('userId')" />
+      @if (isInvalid('userId')) {
+        <small class="error" data-testid="userId-error">請輸入使用者帳號</small>
+      }
+    </div>
+
+    <div class="form-field">
+      <label for="password">密碼</label>
+      <p-password inputId="password" formControlName="password" [feedback]="false" [toggleMask]="true"
+                  [fluid]="true" autocomplete="current-password" placeholder="請輸入密碼" />
+      @if (isInvalid('password')) {
+        <small class="error" data-testid="password-error">請輸入密碼</small>
+      }
+    </div>
+
+    <p-button label="登入" icon="pi pi-sign-in" type="submit" data-testid="login-btn"
+              [loading]="submitting()" [fluid]="true" />
+  </form>
+</div>

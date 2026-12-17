@@ -1,0 +1,241 @@
+<form [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <header class="page-header form-toolbar" data-testid="form-toolbar">
+    <div class="title"><h1>{{ isEdit() ? '編輯課程' : '新增課程' }}</h1></div>
+    <div class="actions">
+      <p-button label="取消" icon="pi pi-times" severity="secondary" data-testid="cancel-btn" (onClick)="cancel()" />
+      <p-button label="儲存" icon="pi pi-check" severity="success" type="submit" data-testid="save-btn"
+                [loading]="saving()" [disabled]="loading()" />
+    </div>
+  </header>
+
+  <section class="page-card">
+    <h2>基本資料</h2>
+    <div class="grid">
+      @if (isEdit()) {
+        <div class="form-field">
+          <label for="pkid">主代碼</label>
+          <input pInputText id="pkid" [value]="id()" disabled />
+          <small class="hint">主代碼由系統自動產生</small>
+        </div>
+      }
+
+      <div class="form-field full">
+        <label for="title">課程名稱<span class="required">*</span></label>
+        <input pInputText id="title" formControlName="title" [maxlength]="max.title" />
+        @if (isInvalid('title')) {
+          <small class="error" data-testid="title-error">請輸入課程名稱（最多 {{ max.title }} 字）</small>
+        }
+      </div>
+
+      <div class="form-field full">
+        <label for="officialTitle">原廠課程名稱</label>
+        <input pInputText id="officialTitle" formControlName="officialTitle" [maxlength]="max.officialTitle" />
+        @if (isInvalid('officialTitle')) {
+          <small class="error" data-testid="officialTitle-error">原廠課程名稱最多 {{ max.officialTitle }} 字</small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="courseId">簡介代碼<span class="required">*</span></label>
+        <input pInputText id="courseId" formControlName="courseId" [maxlength]="max.courseId" placeholder="例如 AZ-900" />
+        @if (isInvalid('courseId')) {
+          <small class="error" data-testid="courseId-error">請輸入簡介代碼（最多 {{ max.courseId }} 字）</small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="prodCourseId">科目代碼<span class="required">*</span></label>
+        <input pInputText id="prodCourseId" formControlName="prodCourseId" [maxlength]="max.prodCourseId" />
+        @if (isInvalid('prodCourseId')) {
+          <small class="error" data-testid="prodCourseId-error">請輸入科目代碼（最多 {{ max.prodCourseId }} 字）</small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="friendlyUrl">友善網址<span class="required">*</span></label>
+        <input pInputText id="friendlyUrl" formControlName="friendlyUrl" [maxlength]="max.friendlyUrl" placeholder="例如 az-900" />
+        @if (isInvalid('friendlyUrl')) {
+          <small class="error" data-testid="friendlyUrl-error">請輸入友善網址（最多 {{ max.friendlyUrl }} 字）</small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="displayOrder">顯示順序<span class="required">*</span></label>
+        <p-inputnumber inputId="displayOrder" formControlName="displayOrder" [useGrouping]="false" [fluid]="true" />
+        <small class="hint">數字越小越前面</small>
+        @if (isInvalid('displayOrder')) {
+          <small class="error" data-testid="displayOrder-error">請輸入顯示順序</small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="partnerPkid">原廠<span class="required">*</span></label>
+        <p-select inputId="partnerPkid" formControlName="partnerPkid" [options]="partners()" optionLabel="name"
+                  optionValue="pkid" [filter]="partners().length >= 10" placeholder="請選擇原廠" appendTo="body" [fluid]="true" />
+        @if (isInvalid('partnerPkid')) {
+          <small class="error" data-testid="partnerPkid-error">請選擇原廠</small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="courseGroupPkid">課程群組</label>
+        <p-select inputId="courseGroupPkid" formControlName="courseGroupPkid" [options]="courseGroups()" optionLabel="description"
+                  optionValue="pkid" [filter]="courseGroups().length >= 10" [showClear]="true" placeholder="無"
+                  appendTo="body" [fluid]="true" />
+      </div>
+
+      <div class="form-field">
+        <label for="publishStatusPkid">上架狀態<span class="required">*</span></label>
+        <p-select inputId="publishStatusPkid" formControlName="publishStatusPkid" [options]="publishStatuses()"
+                  optionLabel="description" optionValue="pkid" [filter]="publishStatuses().length >= 10"
+                  placeholder="請選擇上架狀態" appendTo="body" [fluid]="true" />
+        @if (isInvalid('publishStatusPkid')) {
+          <small class="error" data-testid="publishStatusPkid-error">請選擇上架狀態</small>
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="page-card">
+    <h2>上架與價格</h2>
+    <div class="grid">
+      <div class="form-field">
+        <label for="scheduleOn">上架日期<span class="required">*</span></label>
+        <p-datepicker inputId="scheduleOn" formControlName="scheduleOn" dateFormat="yy-mm-dd" [showIcon]="true"
+                      appendTo="body" [fluid]="true" />
+        @if (isInvalid('scheduleOn')) {
+          <small class="error" data-testid="scheduleOn-error">請選擇上架日期</small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="scheduleOff">下架日期<span class="required">*</span></label>
+        <p-datepicker inputId="scheduleOff" formControlName="scheduleOff" dateFormat="yy-mm-dd" [showIcon]="true"
+                      appendTo="body" [fluid]="true" />
+        @if (!isEdit()) {
+          <small class="hint">預設為上架日期加 10 年</small>
+        }
+        @if (isInvalid('scheduleOff')) {
+          <small class="error" data-testid="scheduleOff-error">請選擇下架日期</small>
+        } @else if (scheduleOrderInvalid()) {
+          <small class="error" data-testid="scheduleOrder-error">下架日期不可早於上架日期</small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="hour">時數<span class="required">*</span></label>
+        <p-inputnumber inputId="hour" formControlName="hour" [useGrouping]="false" [min]="0" [max]="max.hour" [fluid]="true" />
+        @if (isInvalid('hour')) {
+          <small class="error" data-testid="hour-error">請輸入 0–{{ max.hour }} 的時數</small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="listPrice">定價<span class="required">*</span></label>
+        <p-inputnumber inputId="listPrice" formControlName="listPrice" [min]="0" [max]="max.listPrice"
+                       [maxFractionDigits]="0" [fluid]="true" />
+        @if (isInvalid('listPrice')) {
+          <small class="error" data-testid="listPrice-error">請輸入定價（整數）</small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="learningCredit">點數<span class="required">*</span></label>
+        <p-inputnumber inputId="learningCredit" formControlName="learningCredit" [min]="0" [max]="max.learningCredit"
+                       [minFractionDigits]="0" [maxFractionDigits]="1" [fluid]="true" />
+        @if (isInvalid('learningCredit')) {
+          <small class="error" data-testid="learningCredit-error">請輸入點數（最多一位小數）</small>
+        }
+      </div>
+
+      <div class="form-field">
+        <span class="field-label">允許重聽</span>
+        <label class="flag"><p-checkbox inputId="canRepeat" formControlName="canRepeat" [binary]="true" /> 允許重聽</label>
+      </div>
+    </div>
+  </section>
+
+  <section class="page-card">
+    <h2>課程內容</h2>
+
+    <div class="form-field">
+      <label for="objective">課程目標</label>
+      <textarea pTextarea id="objective" formControlName="objective" rows="4" [autoResize]="true" [maxlength]="max.objective"></textarea>
+      @if (isInvalid('objective')) {
+        <small class="error" data-testid="objective-error">課程目標最多 {{ max.objective }} 字</small>
+      }
+    </div>
+
+    <div class="form-field">
+      <label for="target">適合對象</label>
+      <textarea pTextarea id="target" formControlName="target" rows="2" [autoResize]="true" [maxlength]="max.target"></textarea>
+      @if (isInvalid('target')) {
+        <small class="error" data-testid="target-error">適合對象最多 {{ max.target }} 字</small>
+      }
+    </div>
+
+    <div class="form-field">
+      <label for="prerequisites">預備知識</label>
+      <textarea pTextarea id="prerequisites" formControlName="prerequisites" rows="3" [autoResize]="true" [maxlength]="max.prerequisites"></textarea>
+      @if (isInvalid('prerequisites')) {
+        <small class="error" data-testid="prerequisites-error">預備知識最多 {{ max.prerequisites }} 字</small>
+      }
+    </div>
+
+    <div class="form-field">
+      <label for="material">教材</label>
+      <textarea pTextarea id="material" formControlName="material" rows="2" [autoResize]="true" [maxlength]="max.material"></textarea>
+      @if (isInvalid('material')) {
+        <small class="error" data-testid="material-error">教材最多 {{ max.material }} 字</small>
+      }
+    </div>
+
+    <div class="form-field">
+      <label for="outline">課程大綱</label>
+      <textarea pTextarea id="outline" formControlName="outline" rows="8" [autoResize]="true"></textarea>
+    </div>
+
+    <div class="form-field">
+      <label for="towardCertOrExam">相關認證／考試</label>
+      <textarea pTextarea id="towardCertOrExam" formControlName="towardCertOrExam" rows="3" [autoResize]="true"></textarea>
+    </div>
+
+    <div class="form-field">
+      <label for="note">備註</label>
+      <textarea pTextarea id="note" formControlName="note" rows="3" [autoResize]="true" [maxlength]="max.note"></textarea>
+      @if (isInvalid('note')) {
+        <small class="error" data-testid="note-error">備註最多 {{ max.note }} 字</small>
+      }
+    </div>
+
+    <div class="form-field">
+      <label for="otherInfo">其他資訊</label>
+      <textarea pTextarea id="otherInfo" formControlName="otherInfo" rows="3" [autoResize]="true" [maxlength]="max.otherInfo"></textarea>
+      @if (isInvalid('otherInfo')) {
+        <small class="error" data-testid="otherInfo-error">其他資訊最多 {{ max.otherInfo }} 字</small>
+      }
+    </div>
+  </section>
+
+  <section class="page-card">
+    <h2>關聯</h2>
+
+    <div class="form-field">
+      <label for="certificationPkids">相關認證</label>
+      <p-multiselect inputId="certificationPkids" formControlName="certificationPkids" [options]="certificationOptions()"
+                     optionLabel="label" optionValue="pkid" display="chip" [filter]="true" appendTo="body"
+                     [maxSelectedLabels]="9999" [fluid]="true"
+                     [virtualScroll]="certificationOptions().length >= 100" [virtualScrollItemSize]="43"
+                     placeholder="選擇相關認證（可複選）" />
+    </div>
+
+    <div class="form-field">
+      <label for="jobCategoryPkids">職務類別</label>
+      <p-multiselect inputId="jobCategoryPkids" formControlName="jobCategoryPkids" [options]="jobCategories()"
+                     optionLabel="description" optionValue="pkid" display="chip" [filter]="true" appendTo="body"
+                     [maxSelectedLabels]="9999" [fluid]="true"
+                     [virtualScroll]="jobCategories().length >= 100" [virtualScrollItemSize]="43"
+                     placeholder="選擇職務類別（可複選）" />
+    </div>
+  </section>
+</form>

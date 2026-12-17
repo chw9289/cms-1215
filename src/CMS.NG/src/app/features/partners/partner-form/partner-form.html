@@ -1,0 +1,73 @@
+<form [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <header class="page-header">
+    <div class="title"><h1>{{ isEdit() ? '編輯合作廠商' : '新增合作廠商' }}</h1></div>
+    <div class="actions">
+      <p-button label="取消" icon="pi pi-times" severity="secondary" data-testid="cancel-btn" (onClick)="cancel()" />
+      <p-button label="儲存" icon="pi pi-check" severity="success" type="submit" data-testid="save-btn"
+                [loading]="saving()" [disabled]="loading()" />
+    </div>
+  </header>
+
+  <section class="page-card">
+    <h2>合作廠商資料</h2>
+
+    @if (isEdit()) {
+      <div class="form-field">
+        <label for="pkid">主代碼</label>
+        <input pInputText id="pkid" [value]="id()" disabled />
+        <small class="hint">主代碼由系統自動產生</small>
+      </div>
+    }
+
+    <div class="form-field">
+      <label for="name">廠商名稱<span class="required">*</span></label>
+      <input pInputText id="name" formControlName="name" [maxlength]="max.name" placeholder="例如 Microsoft" />
+      @if (isInvalid('name')) {
+        <small class="error" data-testid="name-error">請輸入廠商名稱（最多 {{ max.name }} 字）</small>
+      }
+    </div>
+
+    <div class="form-field">
+      <label for="appKey">關鍵字<span class="required">*</span></label>
+      <input pInputText id="appKey" formControlName="appKey" [maxlength]="max.appKey" placeholder="例如 MS" />
+      @if (isInvalid('appKey')) {
+        <small class="error" data-testid="appKey-error">請輸入關鍵字（最多 {{ max.appKey }} 字）</small>
+      }
+    </div>
+
+    <div class="form-field">
+      <label for="nameOnPartnerMenu">選單顯示名稱<span class="required">*</span></label>
+      <input pInputText id="nameOnPartnerMenu" formControlName="nameOnPartnerMenu" [maxlength]="max.nameOnPartnerMenu" />
+      <small class="hint">顯示於網站的合作廠商選單</small>
+      @if (isInvalid('nameOnPartnerMenu')) {
+        <small class="error" data-testid="nameOnPartnerMenu-error">請輸入選單顯示名稱（最多 {{ max.nameOnPartnerMenu }} 字）</small>
+      }
+    </div>
+
+    <div class="form-field">
+      <label for="nameOnCourseDetailPage">課程頁顯示名稱<span class="required">*</span></label>
+      <input pInputText id="nameOnCourseDetailPage" formControlName="nameOnCourseDetailPage" [maxlength]="max.nameOnCourseDetailPage" />
+      <small class="hint">顯示於課程明細頁</small>
+      @if (isInvalid('nameOnCourseDetailPage')) {
+        <small class="error" data-testid="nameOnCourseDetailPage-error">請輸入課程頁顯示名稱（最多 {{ max.nameOnCourseDetailPage }} 字）</small>
+      }
+    </div>
+
+    <div class="form-field">
+      <label for="displayOrder">顯示順序<span class="required">*</span></label>
+      <p-inputnumber inputId="displayOrder" formControlName="displayOrder" [useGrouping]="false" [fluid]="true" />
+      <small class="hint">數字越小越前面</small>
+      @if (isInvalid('displayOrder')) {
+        <small class="error" data-testid="displayOrder-error">請輸入顯示順序</small>
+      }
+    </div>
+
+    <div class="form-field">
+      <label for="imageFilename">圖檔名稱</label>
+      <input pInputText id="imageFilename" formControlName="imageFilename" [maxlength]="max.imageFilename" placeholder="例如 microsoft.png" />
+      @if (isInvalid('imageFilename')) {
+        <small class="error" data-testid="imageFilename-error">圖檔名稱最多 {{ max.imageFilename }} 字</small>
+      }
+    </div>
+  </section>
+</form>

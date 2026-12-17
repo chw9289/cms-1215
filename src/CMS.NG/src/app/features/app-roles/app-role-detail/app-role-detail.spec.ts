@@ -77,6 +77,14 @@ describe('AppRoleDetail', () => {
     expect(el.querySelector('[data-testid="edit-btn"]')).toBeNull();
   });
 
+  it('查看使用者 opens the AppUser list filtered by this RoleId', async () => {
+    await create('1');
+
+    clickPButton(el, 'users-btn');
+
+    expect(router.navigate).toHaveBeenCalledWith(['/app-users'], { queryParams: { roleId: 'Admin' } });
+  });
+
   it('navigates back to the list and to the edit page', async () => {
     await create('1');
 

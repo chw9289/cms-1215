@@ -86,23 +86,38 @@ public class FakeAppRoleRepository : IAppRoleRepository
         }
     }
 
-    public Task<bool> UpdateAsync(AppRoleRequest req)
+    /// <summary>Whether a UserId is an active user; the factory wires it to the user fake (Admin guard).</summary>
+    public Func<string, bool> IsActiveUser { get; set; } = _ => true;
+
+    public Task<GuardedWrite> UpdateAsync(AppRoleRequest req)
     {
         lock (_lock)
         {
             var r = _roles.FirstOrDefault(x => x.Pkid == req.Pkid);
-            if (r is null) return Task.FromResult(false);
+            if (r is null) return Task.FromResult(GuardedWrite.NotFound);
+            if (string.Equals(r.RoleId, "Admin", StringComparison.OrdinalIgnoreCase)
+                && r.UserIds.Any(IsActiveUser) && !req.UserIds.Any(IsActiveUser))
+                return Task.FromResult(GuardedWrite.LastAdmin);
             r.RoleName = req.RoleName;
             r.PermissionLevel = req.PermissionLevel;
             r.Description = req.Description;
             r.UserIds = req.UserIds.Distinct().ToList();
-            return Task.FromResult(true);
+            return Task.FromResult(GuardedWrite.Done);
         }
     }
 
+    /// <summary>Called with the RoleId of each deleted role (the factory wires the FK cascade to menu grants).</summary>
+    public Action<string>? RoleDeleted { get; set; }
+
     public Task<bool> DeleteAsync(int pkid)
     {
+        string? roleId;
         lock (_lock)
-            return Task.FromResult(_roles.RemoveAll(r => r.Pkid == pkid) > 0);
+        {
+            roleId = _roles.SingleOrDefault(r => r.Pkid == pkid)?.RoleId;
+            _roles.RemoveAll(r => r.Pkid == pkid);
+        }
+        if (roleId is not null) RoleDeleted?.Invoke(roleId);
+        return Task.FromResult(roleId is not null);
     }
 }

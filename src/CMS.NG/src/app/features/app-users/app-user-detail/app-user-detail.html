@@ -1,0 +1,48 @@
+<header class="page-header">
+  <div class="title">
+    <h1>使用者明細</h1>
+    @if (user(); as u) {
+      <span class="subtitle">{{ u.userId }}</span>
+    }
+  </div>
+  <div class="actions">
+    <p-button label="返回" icon="pi pi-arrow-left" severity="secondary" data-testid="back-btn" (onClick)="back()" />
+    @if (user()) {
+      <p-button label="刪除" icon="pi pi-trash" severity="danger" [outlined]="true" data-testid="delete-btn" (onClick)="remove()" />
+      <p-button label="編輯" icon="pi pi-pencil" severity="success" data-testid="edit-btn" (onClick)="edit()" />
+    }
+  </div>
+</header>
+
+@if (loading()) {
+  <section class="page-card muted">載入中…</section>
+} @else if (notFound()) {
+  <section class="page-card muted" data-testid="not-found">找不到資料</section>
+} @else if (user(); as u) {
+  <section class="page-card">
+    <h2>使用者資料</h2>
+    <dl class="detail-grid">
+      <dt>主代碼</dt><dd data-testid="pkid">{{ u.pkid }}</dd>
+      <dt>使用者帳號</dt><dd data-testid="userId">{{ u.userId }}</dd>
+      <dt>使用者名稱</dt><dd data-testid="userName">{{ u.userName }}</dd>
+      <dt>啟用</dt><dd data-testid="isActive">{{ u.isActive ? '是' : '否' }}</dd>
+      <dt>密碼更新時間</dt>
+      <dd data-testid="passwordUpdatedTime">
+        @if (u.passwordUpdatedTime) {
+          {{ u.passwordUpdatedTime + 'Z' | date: 'yyyy-MM-dd HH:mm:ss' }}
+        } @else {
+          <span class="muted">—</span>
+        }
+      </dd>
+    </dl>
+  </section>
+
+  <section class="page-card">
+    <h2>角色 <span class="muted">({{ roleLabels().length }})</span></h2>
+    @for (label of roleLabels(); track label) {
+      <p-chip [label]="label" icon="pi pi-id-card" data-testid="role-chip" />
+    } @empty {
+      <span class="muted">尚未指派角色</span>
+    }
+  </section>
+}

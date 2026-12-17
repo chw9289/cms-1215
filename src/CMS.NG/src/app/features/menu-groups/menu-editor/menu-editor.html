@@ -1,0 +1,128 @@
+<header class="page-header">
+  <div class="title"><h1>選單管理 Menu</h1></div>
+  <div class="actions">
+    <p-button label="新增群組" icon="pi pi-plus" data-testid="add-group-btn" (onClick)="newGroup()" />
+  </div>
+</header>
+
+<section class="page-card">
+  <p-treetable [value]="nodes()" [loading]="loading()" dataKey="key" styleClass="menu-tree">
+    <ng-template #header>
+      <tr>
+        <th>名稱</th>
+        <th>路徑</th>
+        <th>圖示</th>
+        <th class="status-col">狀態</th>
+        <th class="order-col">排序</th>
+        <th class="actions-col"></th>
+      </tr>
+    </ng-template>
+    <ng-template #body let-rowNode let-row="rowData">
+      @let entry = row.kind === 'group' ? row.group : row.item;
+      <tr [ttRow]="rowNode" [class.inactive]="!entry.isActive"
+          [attr.data-testid]="row.kind === 'group' ? 'group-row' : 'item-row'">
+        <td>
+          <p-treetable-toggler [rowNode]="rowNode" />
+          <i [class]="entry.icon ?? ''" class="entry-icon"></i>
+          <span [class.group-label]="row.kind === 'group'" data-testid="label">{{ menuLabel(entry) }}</span>
+        </td>
+        <td data-testid="route">{{ row.kind === 'item' ? row.item.route : '' }}</td>
+        <td class="icon-class">{{ entry.icon }}</td>
+        <td class="status-col">
+          <p-tag [value]="entry.isActive ? '啟用' : '停用'" [severity]="entry.isActive ? 'success' : 'secondary'" />
+        </td>
+        <td class="order-col">
+          <p-button icon="pi pi-arrow-up" [text]="true" [rounded]="true" pTooltip="上移" ariaLabel="上移"
+                    data-testid="move-up-btn" [disabled]="isFirst(row) || busy()"
+                    (onClick)="row.kind === 'group' ? moveGroup(row.group, -1) : moveItem(row.group, row.item, -1)" />
+          <p-button icon="pi pi-arrow-down" [text]="true" [rounded]="true" pTooltip="下移" ariaLabel="下移"
+                    data-testid="move-down-btn" [disabled]="isLast(row) || busy()"
+                    (onClick)="row.kind === 'group' ? moveGroup(row.group, 1) : moveItem(row.group, row.item, 1)" />
+        </td>
+        <td class="actions-col">
+          @if (row.kind === 'group') {
+            <p-button icon="pi pi-plus" [text]="true" [rounded]="true" pTooltip="新增項目" ariaLabel="新增項目"
+                      data-testid="add-item-btn" (onClick)="newItem(row.group)" />
+            <p-button icon="pi pi-pencil" [text]="true" [rounded]="true" pTooltip="編輯" ariaLabel="編輯"
+                      data-testid="edit-btn" (onClick)="editGroup(row.group)" />
+          } @else {
+            <p-button icon="pi pi-pencil" [text]="true" [rounded]="true" pTooltip="編輯" ariaLabel="編輯"
+                      data-testid="edit-btn" (onClick)="editItem(row.item)" />
+          }
+          <p-button icon="pi pi-trash" [text]="true" [rounded]="true" severity="danger" pTooltip="刪除" ariaLabel="刪除"
+                    data-testid="delete-btn" (onClick)="remove(row)" />
+        </td>
+      </tr>
+    </ng-template>
+    <ng-template #emptymessage>
+      <tr><td colspan="6">尚無選單</td></tr>
+    </ng-template>
+  </p-treetable>
+</section>
+
+<p-dialog [header]="dialogTitle()" [(visible)]="dialogVisible" [modal]="true" [style]="{ width: '32rem' }"
+          data-testid="edit-dialog">
+  <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+    @if (editing()?.kind === 'item') {
+      <div class="form-field">
+        <label for="menuGroupPkid">選單群組<span class="required">*</span></label>
+        <p-select inputId="menuGroupPkid" formControlName="menuGroupPkid" [options]="groupOptions()"
+                  optionLabel="label" optionValue="value" appendTo="body" [fluid]="true" />
+        <small class="hint">移到其他群組時會排在該群組最後</small>
+      </div>
+    }
+
+    <div class="form-field">
+      <label for="labelZh">中文名稱<span class="required">*</span></label>
+      <input pInputText id="labelZh" formControlName="labelZh" maxlength="100" />
+      @if (isInvalid('labelZh')) {
+        <small class="error" data-testid="labelZh-error">請輸入中文名稱</small>
+      }
+    </div>
+
+    <div class="form-field">
+      <label for="labelEn">英文名稱<span class="required">*</span></label>
+      <input pInputText id="labelEn" formControlName="labelEn" maxlength="100" />
+      @if (isInvalid('labelEn')) {
+        <small class="error" data-testid="labelEn-error">請輸入英文名稱</small>
+      }
+    </div>
+
+    @if (editing()?.kind === 'item') {
+      <div class="form-field">
+        <label for="route">路徑<span class="required">*</span></label>
+        <input pInputText id="route" formControlName="route" maxlength="200" placeholder="/courses" />
+        <small class="hint">/ 開頭的單一路徑，也涵蓋其下的頁面（例如 /courses/5/edit）</small>
+        @if (isInvalid('route')) {
+          <small class="error" data-testid="route-error">
+            {{ form.controls.route.hasError('routeFormat') ? '路徑須為 / 開頭的單一小寫路徑（a-z、0-9、- 或 _），例如 /courses' : '請輸入路徑' }}
+          </small>
+        }
+      </div>
+    }
+
+    <div class="form-field">
+      <label for="icon">圖示</label>
+      <div class="icon-input">
+        <input pInputText id="icon" formControlName="icon" maxlength="100" placeholder="pi pi-book" />
+        <span class="icon-preview" data-testid="icon-preview" aria-label="圖示預覽">
+          <i [class]="form.controls.icon.value.trim()"></i>
+        </span>
+      </div>
+      <small class="hint">PrimeIcons 類別，例如 pi pi-book</small>
+    </div>
+
+    <div class="form-field inline">
+      <p-toggleswitch inputId="isActive" formControlName="isActive" />
+      <label for="isActive">啟用</label>
+      <small class="hint">停用後所有人（含管理員）都看不到，但保留授權設定</small>
+    </div>
+  </form>
+
+  <ng-template #footer>
+    <p-button label="取消" icon="pi pi-times" severity="secondary" data-testid="cancel-dialog-btn"
+              (onClick)="dialogVisible = false" />
+    <p-button label="儲存" icon="pi pi-check" severity="success" data-testid="save-dialog-btn"
+              [loading]="saving()" (onClick)="save()" />
+  </ng-template>
+</p-dialog>

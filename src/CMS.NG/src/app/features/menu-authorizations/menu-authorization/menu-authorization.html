@@ -1,0 +1,70 @@
+<header class="page-header">
+  <div class="title"><h1>選單權限 Menu Auth</h1></div>
+  <div class="actions">
+    @if (dirty()) {
+      <span class="unsaved" data-testid="unsaved">尚未儲存</span>
+      <p-button label="還原" icon="pi pi-undo" severity="secondary" data-testid="revert-btn" (onClick)="revert()" />
+    }
+    <p-button label="儲存" icon="pi pi-check" severity="success" data-testid="save-btn" [loading]="saving()"
+              [disabled]="!role() || isAdmin() || !dirty() || loadingGrants()" (onClick)="save()" />
+  </div>
+</header>
+
+<section class="page-card">
+  <div class="form-field role-field">
+    <label for="role">角色</label>
+    <p-select inputId="role" [options]="roleOptions()" optionLabel="label" optionValue="value" [filter]="true"
+              placeholder="選擇角色" [ngModel]="rolePkid()" (ngModelChange)="selectRole($event)"
+              [disabled]="loading() || saving()" appendTo="body" [fluid]="true" data-testid="role-select" />
+    <small class="hint">勾選此角色可以看到的選單項目。儲存後，該角色的使用者重新整理頁面即生效。</small>
+  </div>
+
+  @if (isAdmin()) {
+    <div class="notice" data-testid="admin-notice">
+      <i class="pi pi-shield"></i> Admin 角色內建可看到所有啟用中的選單項目，不需授權（唯讀）。
+    </div>
+  }
+</section>
+
+@if (role()) {
+  <section class="page-card" data-testid="grant-tree">
+    @for (group of tree(); track group.pkid) {
+      <div class="group" data-testid="group">
+        <div class="group-row">
+          <p-checkbox [binary]="true" [inputId]="'g' + group.pkid" [ngModel]="groupChecked(group)"
+                      [indeterminate]="groupIndeterminate(group)" [disabled]="groupDisabled(group)"
+                      (onChange)="toggleGroup(group, $event.checked)" data-testid="group-checkbox" />
+          <label [for]="'g' + group.pkid" class="group-label">
+            <i [class]="group.icon ?? ''"></i> {{ menuLabel(group) }}
+          </label>
+          @if (!group.isActive) {
+            <p-tag value="停用" severity="secondary" data-testid="inactive-tag" />
+          }
+        </div>
+        <ul class="items">
+          @for (item of group.items; track item.pkid) {
+            <li class="item-row" data-testid="item" [class.inactive]="!item.isActive || !group.isActive">
+              <p-checkbox [binary]="true" [inputId]="'i' + item.pkid" [ngModel]="isChecked(group, item)"
+                          [disabled]="isDisabled(item)" (onChange)="toggleItem(item, $event.checked)"
+                          data-testid="item-checkbox" />
+              <label [for]="'i' + item.pkid">
+                <i [class]="item.icon ?? ''"></i> {{ menuLabel(item) }}
+                <span class="route">{{ item.route }}</span>
+              </label>
+              @if (!item.isActive) {
+                <p-tag value="停用" severity="secondary" data-testid="inactive-tag" />
+              }
+              @if (lockedTo(item); as lockRole) {
+                <span class="locked" data-testid="locked" title="此頁面需要 {{ lockRole }} 角色，授權給其他角色不會生效">
+                  <i class="pi pi-lock"></i> 僅限 {{ lockRole }}
+                </span>
+              }
+            </li>
+          }
+        </ul>
+      </div>
+    } @empty {
+      <p>尚無選單</p>
+    }
+  </section>
+}

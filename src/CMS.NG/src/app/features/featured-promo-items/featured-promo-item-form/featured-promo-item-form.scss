@@ -1,0 +1,33 @@
+/* Fill the rest of the slot row the form replaces. */
+:host { flex: 1; min-width: 0; display: block; }
+
+.slot-form {
+  border: 2px solid #1f2937;
+  border-radius: 6px;
+  padding: 0.85rem 1rem 0.5rem;
+  background: #fff;
+}
+
+.form-title {
+  font-weight: 600;
+  margin-bottom: 0.75rem;
+
+  .muted { font-weight: normal; margin-left: 0.5rem; }
+}
+
+.form-field {
+  margin-bottom: 0.8rem;
+
+  ::ng-deep .promo-code { width: min(32rem, 100%); }
+  ::ng-deep .promo-code input { width: 100%; }
+}
+
+.form-actions { display: flex; gap: 0.5rem; padding-bottom: 0.4rem; }
+
+.promo-option {
+  display: flex;
+  gap: 0.75rem;
+
+  .code { font-weight: 600; }
+  .topic { color: #6b7280; }
+}

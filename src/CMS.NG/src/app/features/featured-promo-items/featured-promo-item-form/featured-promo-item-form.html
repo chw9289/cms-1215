@@ -1,0 +1,47 @@
+<form class="slot-form" [formGroup]="form" (ngSubmit)="save()" novalidate data-testid="slot-form">
+  <div class="form-title">
+    {{ isEdit() ? '編輯上稿' : '新增上稿' }}
+    <span class="muted">{{ scheduleOn() }}　第 {{ slot() }} 個位置</span>
+  </div>
+
+  <div class="form-field">
+    <label for="promoCode">PromoCode 促銷代碼<span class="required">*</span></label>
+    <p-autocomplete formControlName="promotion" inputId="promoCode" optionLabel="promoCode"
+                    [suggestions]="suggestions()" (completeMethod)="search($event)" (onSelect)="onSelect($event)"
+                    [forceSelection]="true" [delay]="250" [showClear]="true" appendTo="body"
+                    placeholder="輸入促銷代碼後從清單選擇" styleClass="promo-code">
+      <ng-template #item let-p>
+        <div class="promo-option">
+          <span class="code">{{ p.promoCode }}</span>
+          <span class="topic">{{ p.topic }}</span>
+        </div>
+      </ng-template>
+    </p-autocomplete>
+    @if (isInvalid('promotion')) {
+      <small class="error" data-testid="promotion-error">請輸入促銷代碼並從清單中選擇</small>
+    }
+  </div>
+
+  <div class="form-field">
+    <label for="topic">Topic 主題<span class="required">*</span></label>
+    <input pInputText id="topic" formControlName="topic" [maxlength]="max.topic" />
+    @if (isInvalid('topic')) {
+      <small class="error" data-testid="topic-error">請輸入主題（最多 {{ max.topic }} 字）</small>
+    }
+  </div>
+
+  <div class="form-field">
+    <label for="description">Description 說明<span class="required">*</span></label>
+    <input pInputText id="description" formControlName="description" [maxlength]="max.description" />
+    @if (isInvalid('description')) {
+      <small class="error" data-testid="description-error">請輸入說明（最多 {{ max.description }} 字）</small>
+    }
+  </div>
+
+  <div class="form-actions">
+    <p-button label="儲存" icon="pi pi-check" severity="success" size="small" type="submit"
+              data-testid="save-btn" [loading]="saving()" />
+    <p-button label="取消" icon="pi pi-times" severity="secondary" size="small" [outlined]="true"
+              data-testid="cancel-btn" (onClick)="cancel()" />
+  </div>
+</form>

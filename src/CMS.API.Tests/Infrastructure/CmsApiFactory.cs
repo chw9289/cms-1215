@@ -1,15 +1,38 @@
 using CMS.API.Repositories;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace CMS.API.Tests.Infrastructure;
 
-/// <summary>Hosts the real API pipeline with the database-backed repository swapped for an in-memory fake.</summary>
+/// <summary>Hosts the real API pipeline with the database-backed repositories swapped for in-memory fakes.</summary>
 public class CmsApiFactory : WebApplicationFactory<Program>
 {
+    /// <summary>
+    /// false (default): every request is signed in via <see cref="TestAuthHandler"/>.
+    /// true: the real JWT bearer pipeline runs, so requests need a token from /api/auth/login.
+    /// </summary>
+    public bool UseRealJwt { get; init; }
+
     public FakeAppRoleRepository AppRoles { get; } = new();
+    public FakeAppUserRepository AppUsers { get; } = new();
+    public FakeSysConfigRepository SysConfig { get; } = new();
+    public FakePublishStatusRepository PublishStatuses { get; } = new();
+    public FakePartnerRepository Partners { get; } = new();
+    public FakeCourseGroupRepository CourseGroups { get; } = new();
+    public FakeCourseRepository Courses { get; }
+    public FakeFeaturedPromoItemRepository FeaturedPromoItems { get; } = new();
+    public FakeMenuRepository Menu { get; } = new();
+
+    public CmsApiFactory()
+    {
+        Courses = new FakeCourseRepository(Partners, CourseGroups, PublishStatuses);
+        AppRoles.RoleDeleted = Menu.RemoveRole; // FK_AppRoleMenuItem_AppRole ON DELETE CASCADE
+        AppRoles.IsActiveUser = AppUsers.IsActiveUser;  // Admin guard: the role's users must include an active one
+    }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -18,6 +41,32 @@ public class CmsApiFactory : WebApplicationFactory<Program>
         {
             services.RemoveAll<IAppRoleRepository>();
             services.AddSingleton<IAppRoleRepository>(AppRoles);
+            services.RemoveAll<IAppUserRepository>();
+            services.AddSingleton<IAppUserRepository>(AppUsers);
+            services.RemoveAll<ISysConfigRepository>();
+            services.AddSingleton<ISysConfigRepository>(SysConfig);
+            services.RemoveAll<IPublishStatusRepository>();
+            services.AddSingleton<IPublishStatusRepository>(PublishStatuses);
+            services.RemoveAll<IPartnerRepository>();
+            services.AddSingleton<IPartnerRepository>(Partners);
+            services.RemoveAll<ICourseGroupRepository>();
+            services.AddSingleton<ICourseGroupRepository>(CourseGroups);
+            services.RemoveAll<ICourseRepository>();
+            services.AddSingleton<ICourseRepository>(Courses);
+            services.RemoveAll<IFeaturedPromoItemRepository>();
+            services.AddSingleton<IFeaturedPromoItemRepository>(FeaturedPromoItems);
+            services.RemoveAll<IMenuRepository>();
+            services.AddSingleton<IMenuRepository>(Menu);
+            services.RemoveAll<ILookupRepository>();
+            services.AddSingleton<ILookupRepository>(
+                new FakeLookupRepository(AppRoles, PublishStatuses, Partners, CourseGroups, Courses));
         });
+        if (!UseRealJwt)
+        {
+            // ConfigureTestServices runs after Program.cs, so these defaults win over JwtBearer.
+            builder.ConfigureTestServices(services => services
+                .AddAuthentication(TestAuthHandler.SchemeName)
+                .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { }));
+        }
     }
 }

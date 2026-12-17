@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { LookupService } from '@core/services/lookup.service';
 import { clickPButton, provideTestingDefaults } from '@core/testing/test-providers';
+import { MenuService } from '@core/services/menu.service';
 import { AppRole } from '../app-role.model';
 import { AppRoleService } from '../app-role.service';
 import { AppRoleForm } from './app-role-form';
@@ -19,6 +20,7 @@ describe('AppRoleForm', () => {
   ];
 
   let fixture: ComponentFixture<AppRoleForm>;
+  let menu: jasmine.SpyObj<MenuService>;
   let component: AppRoleForm;
   let el: HTMLElement;
   let service: jasmine.SpyObj<AppRoleService>;
@@ -42,6 +44,7 @@ describe('AppRoleForm', () => {
   }
 
   beforeEach(async () => {
+    menu = jasmine.createSpyObj<MenuService>('MenuService', ['reload']);
     service = jasmine.createSpyObj<AppRoleService>('AppRoleService', ['getById', 'create', 'update']);
     service.getById.and.returnValue(of(existing));
     service.create.and.callFake((r) => of({ ...r, pkid: 5, userCount: r.userIds.length }));
@@ -53,6 +56,7 @@ describe('AppRoleForm', () => {
       imports: [AppRoleForm],
       providers: [
         ...provideTestingDefaults(),
+        { provide: MenuService, useValue: menu },
         { provide: AppRoleService, useValue: service },
         { provide: LookupService, useValue: lookups },
       ],
@@ -143,6 +147,8 @@ describe('AppRoleForm', () => {
       });
       expect(service.create).not.toHaveBeenCalled();
       expect(router.navigate).toHaveBeenCalledWith(['/app-roles', 2]);
+      // the save may have changed the signed-in user's own roles: the menu (and roles) reload first
+      expect(menu.reload).toHaveBeenCalledBefore(router.navigate as jasmine.Spy);
     });
 
     it('cancel returns to the detail page', () => {

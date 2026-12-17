@@ -1,0 +1,12 @@
+.flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+
+/* Wrap selected-role chips onto multiple lines instead of truncating. */
+:host ::ng-deep .p-multiselect-label {
+  flex-wrap: wrap;
+  white-space: normal;
+}

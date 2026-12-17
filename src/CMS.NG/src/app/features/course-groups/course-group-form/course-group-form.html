@@ -1,0 +1,30 @@
+<form [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <header class="page-header">
+    <div class="title"><h1>{{ isEdit() ? '編輯課程群組' : '新增課程群組' }}</h1></div>
+    <div class="actions">
+      <p-button label="取消" icon="pi pi-times" severity="secondary" data-testid="cancel-btn" (onClick)="cancel()" />
+      <p-button label="儲存" icon="pi pi-check" severity="success" type="submit" data-testid="save-btn"
+                [loading]="saving()" [disabled]="loading()" />
+    </div>
+  </header>
+
+  <section class="page-card">
+    <h2>課程群組資料</h2>
+
+    @if (isEdit()) {
+      <div class="form-field">
+        <label for="pkid">主代碼</label>
+        <input pInputText id="pkid" [value]="id()" disabled />
+        <small class="hint">主代碼由系統自動產生</small>
+      </div>
+    }
+
+    <div class="form-field">
+      <label for="description">群組名稱<span class="required">*</span></label>
+      <input pInputText id="description" formControlName="description" [maxlength]="max.description" placeholder="例如 雲端運算 Cloud" />
+      @if (isInvalid('description')) {
+        <small class="error" data-testid="description-error">請輸入群組名稱（最多 {{ max.description }} 字）</small>
+      }
+    </div>
+  </section>
+</form>

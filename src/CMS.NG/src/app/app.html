@@ -1,3 +1,4 @@
+@if (auth.user(); as user) {
 <div class="layout" [class.collapsed]="collapsed()">
   <aside class="sidebar">
     <div class="brand">
@@ -11,22 +12,22 @@
     </div>
 
     <nav class="nav">
-      @for (group of navGroups(); track group.label) {
+      @for (group of menu.groups(); track group.pkid) {
         <button type="button" class="nav-group" (click)="toggleGroup(group)"
-                [attr.aria-expanded]="group.expanded" [title]="group.label">
-          <i [class]="group.icon"></i>
+                [attr.aria-expanded]="isExpanded(group)" [title]="menuLabel(group)">
+          <i [class]="group.icon ?? ''"></i>
           @if (!collapsed()) {
-            <span class="nav-label">{{ group.label }}</span>
-            <i class="pi chevron" [class.pi-chevron-down]="group.expanded" [class.pi-chevron-right]="!group.expanded"></i>
+            <span class="nav-label">{{ menuLabel(group) }}</span>
+            <i class="pi chevron" [class.pi-chevron-down]="isExpanded(group)" [class.pi-chevron-right]="!isExpanded(group)"></i>
           }
         </button>
-        @if (group.expanded && !collapsed()) {
+        @if (isExpanded(group) && !collapsed()) {
           <ul class="nav-items">
-            @for (item of group.items; track item.route) {
+            @for (item of group.items; track item.pkid) {
               <li>
                 <a [routerLink]="item.route" routerLinkActive="active" class="nav-item">
-                  <i [class]="item.icon"></i>
-                  <span>{{ item.label }}</span>
+                  <i [class]="item.icon ?? ''"></i>
+                  <span>{{ menuLabel(item) }}</span>
                 </a>
               </li>
             }
@@ -34,12 +35,33 @@
         }
       }
     </nav>
+
+    <div class="user-panel">
+      <a routerLink="/profile" routerLinkActive="active" class="user-info" data-testid="my-profile-link"
+         title="個人資料 My Profile" aria-label="個人資料 My Profile">
+        <i class="pi pi-user"></i>
+        @if (!collapsed()) {
+          <div data-testid="current-user">
+            <div class="user-name">{{ user.userName }}</div>
+            <div class="user-id">{{ user.userId }}</div>
+          </div>
+        }
+      </a>
+      <button type="button" class="icon-btn logout-btn" data-testid="logout-btn" (click)="logout()"
+              aria-label="登出" title="登出">
+        <i class="pi pi-sign-out"></i>
+      </button>
+    </div>
   </aside>
 
   <main class="content">
     <router-outlet />
   </main>
 </div>
+} @else {
+  <!-- signed out: the login page renders without the sidebar -->
+  <router-outlet />
+}
 
 <p-toast position="top-right" />
 <p-confirmdialog [style]="{ width: '28rem' }" />

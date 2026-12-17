@@ -1,20 +1,9 @@
-import { Component, signal } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Component, inject, signal } from '@angular/core';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { ToastModule } from 'primeng/toast';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
-
-export interface NavItem {
-  label: string;
-  icon: string;
-  route: string;
-}
-
-export interface NavGroup {
-  label: string;
-  icon: string;
-  expanded: boolean;
-  items: NavItem[];
-}
+import { AuthService } from '@core/services/auth.service';
+import { MenuService, UserMenuGroup, menuLabel } from '@core/services/menu.service';
 
 @Component({
   selector: 'app-root',
@@ -23,25 +12,37 @@ export interface NavGroup {
   styleUrl: './app.scss',
 })
 export class App {
+  protected readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+
   protected readonly collapsed = signal(false);
 
-  protected readonly navGroups = signal<NavGroup[]>([
-    {
-      label: '系統管理 Admin',
-      icon: 'pi pi-shield',
-      expanded: true,
-      items: [{ label: '角色 AppRole', icon: 'pi pi-id-card', route: '/app-roles' }],
-    },
-  ]);
+  /** The signed-in user's menu, filtered by the API (see MenuService). */
+  protected readonly menu = inject(MenuService);
+  protected readonly menuLabel = menuLabel;
+
+  /** Pkids of the menu groups the user has collapsed (local only, not saved; groups start expanded). */
+  private readonly collapsedGroups = signal<ReadonlySet<number>>(new Set());
+
+  protected logout(): void {
+    this.auth.logout();
+    void this.router.navigate(['/login']);
+  }
 
   protected toggleSidebar(): void {
     this.collapsed.update((c) => !c);
   }
 
-  protected toggleGroup(group: NavGroup): void {
-    this.navGroups.update((groups) =>
-      groups.map((g) => (g === group ? { ...g, expanded: !g.expanded } : g)),
-    );
+  protected isExpanded(group: UserMenuGroup): boolean {
+    return !this.collapsedGroups().has(group.pkid);
+  }
+
+  protected toggleGroup(group: UserMenuGroup): void {
+    this.collapsedGroups.update((set) => {
+      const next = new Set(set);
+      if (!next.delete(group.pkid)) next.add(group.pkid);
+      return next;
+    });
     if (this.collapsed()) this.collapsed.set(false);
   }
 }

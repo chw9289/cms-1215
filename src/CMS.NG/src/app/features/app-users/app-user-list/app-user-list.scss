@@ -1,0 +1,11 @@
+.empty { text-align: center; color: #9ca3af; padding: 2rem; }
+
+.drawer-actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
+
+.range { display: flex; align-items: center; gap: 0.5rem; }
+.range-sep { color: #6b7280; }
+
+.nowrap { white-space: nowrap; }
+
+.flag-on { color: #16a34a; font-weight: 700; }
+.flag-off { color: #d1d5db; }

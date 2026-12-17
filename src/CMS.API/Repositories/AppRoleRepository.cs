@@ -3,6 +3,7 @@ using System.Text;
 using CMS.API.Data;
 using CMS.API.Models;
 using Dapper;
+using Microsoft.Data.SqlClient;
 
 namespace CMS.API.Repositories;
 
@@ -73,27 +74,37 @@ public class AppRoleRepository(IDbConnectionFactory db) : IAppRoleRepository
         conn.Open();
         using var tx = conn.BeginTransaction();
 
-        var pkid = await conn.ExecuteScalarAsync<int>("""
-            INSERT INTO AppRole (RoleId, RoleName, PermissionLevel, Description)
-            VALUES (@RoleId, @RoleName, @PermissionLevel, @Description);
-            SELECT CAST(SCOPE_IDENTITY() AS int);
-            """, request, tx);
+        int pkid;
+        try
+        {
+            pkid = await conn.ExecuteScalarAsync<int>("""
+                INSERT INTO AppRole (RoleId, RoleName, PermissionLevel, Description)
+                VALUES (@RoleId, @RoleName, @PermissionLevel, @Description);
+                SELECT CAST(SCOPE_IDENTITY() AS int);
+                """, request, tx);
+        }
+        catch (SqlException ex) when (DuplicateKeyException.Matches(ex))
+        {
+            throw new DuplicateKeyException(ex);
+        }
 
         await SyncUsersAsync(conn, tx, request.RoleId, request.UserIds);
         tx.Commit();
         return pkid;
     }
 
-    public async Task<bool> UpdateAsync(AppRoleRequest request)
+    public async Task<GuardedWrite> UpdateAsync(AppRoleRequest request)
     {
         using var conn = db.CreateConnection();
         conn.Open();
         using var tx = conn.BeginTransaction();
+        if (!await AdminGuard.LockAsync(conn, tx)) return GuardedWrite.Busy; // disposing tx rolls back
 
         // RoleId is the table's natural PK (and FK target) — it is never changed on update.
         var roleId = await conn.ExecuteScalarAsync<string?>(
             "SELECT RoleId FROM AppRole WHERE pkid = @Pkid", new { request.Pkid }, tx);
-        if (roleId is null) return false;
+        if (roleId is null) return GuardedWrite.NotFound;
+        var adminsBefore = await AdminGuard.CountActiveAdminsAsync(conn, tx);
 
         await conn.ExecuteAsync("""
             UPDATE AppRole
@@ -102,8 +113,13 @@ public class AppRoleRepository(IDbConnectionFactory db) : IAppRoleRepository
             """, request, tx);
 
         await SyncUsersAsync(conn, tx, roleId, request.UserIds);
+        if (AdminGuard.LeftNoAdmin(adminsBefore, await AdminGuard.CountActiveAdminsAsync(conn, tx)))
+        {
+            tx.Rollback();
+            return GuardedWrite.LastAdmin;
+        }
         tx.Commit();
-        return true;
+        return GuardedWrite.Done;
     }
 
     public async Task<bool> DeleteAsync(int pkid)

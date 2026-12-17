@@ -7,7 +7,7 @@ import { ChipModule } from 'primeng/chip';
 import { AppUserLookup, LookupService, appUserLabel } from '@core/services/lookup.service';
 import { AppRole } from '../app-role.model';
 import { AppRoleService } from '../app-role.service';
-import { escapeHtml } from '../app-role-list/app-role-list';
+import { escapeHtml } from '@core/utils/html';
 
 @Component({
   selector: 'app-app-role-detail',
@@ -58,6 +58,12 @@ export class AppRoleDetail implements OnInit {
 
   protected edit(): void {
     this.router.navigate(['/app-roles', this.id(), 'edit']);
+  }
+
+  /** 查看使用者 — AppUser list filtered by this role. */
+  protected viewUsers(): void {
+    const role = this.role();
+    if (role) this.router.navigate(['/app-users'], { queryParams: { roleId: role.roleId } });
   }
 
   protected remove(): void {

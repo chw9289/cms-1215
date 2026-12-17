@@ -1,12 +1,16 @@
 using CMS.API.Models;
 using CMS.API.Repositories;
+using CMS.API.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CMS.API.Controllers;
 
+/// <summary>Roles and their users. Admin only: assigning users to roles (Admin included) must not be self-service.</summary>
 [ApiController]
 [Route("api/app-roles")]
-public class AppRolesController(IAppRoleRepository repo) : ControllerBase
+[Authorize(Policy = AuthPolicies.Admin)]
+public class AppRolesController(IAppRoleRepository repo, IAppUserRepository users) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<IEnumerable<AppRole>>> GetAll()
@@ -28,18 +32,57 @@ public class AppRolesController(IAppRoleRepository repo) : ControllerBase
     {
         request.RoleId = request.RoleId.Trim();
         if (await repo.RoleIdExistsAsync(request.RoleId))
-            return Conflict(new { message = $"角色代碼 '{request.RoleId}' 已存在" });
+            return Conflict(new { message = AppUserMessages.RoleIdExists(request.RoleId) });
+        if (await UnknownUsersAsync(request.UserIds) is { } unknown) return unknown;
 
-        var pkid = await repo.CreateAsync(request);
+        int pkid;
+        try
+        {
+            pkid = await repo.CreateAsync(request);
+        }
+        catch (DuplicateKeyException)
+        {
+            return Conflict(new { message = AppUserMessages.RoleIdExists(request.RoleId) });
+        }
         var created = await repo.GetByIdAsync(pkid);
         return CreatedAtAction(nameof(GetById), new { id = pkid }, created);
     }
 
     [HttpPut]
     public async Task<IActionResult> Update([FromBody] AppRoleRequest request)
-        => await repo.UpdateAsync(request) ? NoContent() : NotFound();
+    {
+        if (await UnknownUsersAsync(request.UserIds) is { } unknown) return unknown;
+        // The repository refuses, atomically, leaving the Admin role with no active user.
+        return await repo.UpdateAsync(request) switch
+        {
+            GuardedWrite.Done => NoContent(),
+            GuardedWrite.LastAdmin => Conflict(new { message = AppUserMessages.LastAdmin }),
+            GuardedWrite.Busy => Conflict(new { message = AppUserMessages.Busy }),
+            _ => NotFound(),
+        };
+    }
 
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
-        => await repo.DeleteAsync(id) ? NoContent() : NotFound();
+    {
+        var current = await repo.GetByIdAsync(id);
+        if (current is null) return NotFound();
+        // The Admin policy is this RoleId: without it nobody could administer roles again.
+        if (IsAdminRole(current.RoleId)) return Conflict(new { message = AppUserMessages.AdminRoleUndeletable });
+
+        return await repo.DeleteAsync(id) ? NoContent() : NotFound();
+    }
+
+    private static bool IsAdminRole(string roleId)
+        => string.Equals(roleId, AuthPolicies.AdminRole, StringComparison.OrdinalIgnoreCase);
+
+    private async Task<ActionResult?> UnknownUsersAsync(IEnumerable<string> userIds)
+    {
+        var wanted = userIds.Where(u => !string.IsNullOrWhiteSpace(u)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var known = (await users.ExistingUserIdsAsync(wanted)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var unknown = wanted.Where(u => !known.Contains(u)).ToList();
+        if (unknown.Count == 0) return null;
+        ModelState.AddModelError(nameof(AppRoleRequest.UserIds), AppUserMessages.UnknownUsers(unknown));
+        return ValidationProblem(ModelState);
+    }
 }

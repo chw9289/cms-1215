@@ -1,0 +1,8 @@
+<figure class="qr-code">
+  <figcaption class="qr-title" data-testid="qr-title">{{ title() }}</figcaption>
+  <canvas #canvas data-testid="qr-canvas" role="img" [attr.aria-label]="'QR Code：' + value()"></canvas>
+  <a class="qr-url" data-testid="qr-url" [href]="value()" target="_blank" rel="noopener">{{ value() }}</a>
+  <p-button
+    label="下載 QR Code" icon="pi pi-download" size="small" severity="secondary" [outlined]="true"
+    data-testid="qr-download-btn" (onClick)="download()" />
+</figure>
