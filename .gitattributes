@@ -1,0 +1,7 @@
+# Text files are stored with LF and checked out with CRLF on every machine, whatever core.autocrlf says.
+# (The repository already stores LF everywhere, so this changes no stored file.)
+* text=auto eol=crlf
+
+# Binary: never converted or diffed as text.
+*.png binary
+*.ico binary
