@@ -15,6 +15,18 @@ In `src/CMS.API/appsettings.json` (`ConnectionStrings:CMS`):
 Server=.\SQLEXPRESS;Database=CMS;Trusted_Connection=True;TrustServerCertificate=True;Encrypt=False
 ```
 
+## Running database scripts
+
+```
+sqlcmd -S .\SQLEXPRESS -d CMS -E -C -f 65001 -i database\menu.sql
+```
+
+- `-C` trusts the server certificate (the `TrustServerCertificate=True` above). Without it, ODBC Driver 18's sqlcmd
+  refuses to connect.
+- `-f 65001` reads the script as UTF-8. The scripts are UTF-8 without a BOM, and without the flag sqlcmd reads them
+  in the system code page (Big5 here). `menu.sql` run that way reported success but inserted no seed rows;
+  re-running it with the flag fixed that (it is safe to re-run).
+
 ## Ports and environments
 
 - API: `http://localhost:5000` (`Properties/launchSettings.json`, HTTP only, no HTTPS redirect)
