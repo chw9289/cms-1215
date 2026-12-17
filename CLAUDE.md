@@ -11,7 +11,7 @@ Admin app on an existing SQL Server schema (`database/*.sql`).
 - Every feature change ships with backend endpoint tests + frontend service and component specs.
 - API routes kebab-case plural: `/api/app-roles`, `/api/lookups/{plural}`.
 - Angular: `app-role-list.ts` / class `AppRoleList` (no `.component`); aliases `@env/*` `@core/*` `@features/*`; API base from `@env/environment` (no proxy).
-- The user runs the API: build/test with `--artifacts-path <scratch>` (a running API locks `src/CMS.API/bin`); never leave one running.
+- Running the API: when the user asks, start it in the background (`dotnet run --project src/CMS.API`, :5000) and stop it by its own process id when they ask. If :5000 is already taken, it is the user's own API: ask them to stop it. A running API locks `src/CMS.API/bin`, so build/test with `--artifacts-path <scratch>`.
 - No Python on PATH: script with `node`.
 
 ## Commands
