@@ -34,6 +34,6 @@ public partial class ClientErrorsController(ILogger<ClientErrorsController> logg
     private static string Cut(string? value, int max)
         => value is null ? "" : value.Length <= max ? value : value[..max] + "…(truncated)";
 
-    [GeneratedRegex(@"\r\n|\r|\n| | ")]
+    [GeneratedRegex(@"\r\n|\r|\n|\u2028|\u2029")]
     private static partial Regex LineBreaks();
 }

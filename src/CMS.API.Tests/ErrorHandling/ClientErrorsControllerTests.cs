@@ -53,6 +53,19 @@ public class ClientErrorsControllerTests : IDisposable
     }
 
     [Fact]
+    public async Task Report_TreatsUnicodeLineAndParagraphSeparatorsAsLineBreaks()
+    {
+        var res = await _client.PostAsJsonAsync(Url, Report("a\u2028b\u2029c", stack: "s1\u2028s2", url: "/u\u2029v"));
+
+        Assert.Equal(HttpStatusCode.NoContent, res.StatusCode);
+        var log = _factory.ReadErrorLog();
+        Assert.Contains("Client error at /u v by test-user: a b c", log);
+        Assert.Contains("s1" + Environment.NewLine + "    s2", log);
+        Assert.DoesNotContain('\u2028', log);
+        Assert.DoesNotContain('\u2029', log);
+    }
+
+    [Fact]
     public async Task Report_CutsOverLongValues()
     {
         var res = await _client.PostAsJsonAsync(Url, Report(new string('m', 5000), stack: new string('s', 20000)));
