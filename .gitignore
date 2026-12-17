@@ -1,0 +1,3 @@
+# SonarQube scanner working folders
+.sonarqube/
+.scannerwork/
