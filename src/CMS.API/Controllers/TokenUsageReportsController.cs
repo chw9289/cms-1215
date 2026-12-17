@@ -51,12 +51,14 @@ public partial class TokenUsageReportsController(ITokenUsageRepository repo, IAp
         var prices = (await repo.GetPricesAsync(models)).ToList();
 
         var rows = new List<TokenUsageRow>();
-        var seen = new HashSet<(DateOnly, string)>();
+        var seen = new HashSet<(DateOnly, string, string)>();
         for (var i = 0; i < usage.Count; i++)
         {
             var e = usage[i];
             var at = $"usage[{i}]";
             var model = e.Model?.Trim();
+            // Missing = main, so hooks from before #28 keep working.
+            var agentType = e.AgentType is null ? AgentTypes.Main : e.AgentType.Trim();
             var valid = true;
             void Error(string field, string message) { ModelState.AddModelError($"{at}.{field}", message); valid = false; }
 
@@ -67,18 +69,27 @@ public partial class TokenUsageReportsController(ITokenUsageRepository repo, IAp
             if (string.IsNullOrEmpty(model)) Error("model", TokenUsageMessages.ModelRequired);
             else if (model.Length > 100) Error("model", TokenUsageMessages.ModelTooLong);
 
+            if (agentType.Length == 0) Error("agentType", TokenUsageMessages.AgentTypeBlank);
+            else if (agentType.Length > AgentTypes.MaxLength) Error("agentType", TokenUsageMessages.AgentTypeTooLong);
+
             long[] counts = [e.InputTokens, e.CacheWrite5mTokens, e.CacheWrite1hTokens, e.CacheReadTokens, e.OutputTokens];
             if (counts.Any(c => c < 0)) Error("tokens", TokenUsageMessages.NegativeTokens);
             else if (counts.All(c => c == 0)) Error("tokens", TokenUsageMessages.AllZero);
             if (!valid) continue;
 
-            if (!seen.Add((date, model!.ToLowerInvariant()))) { Error("model", TokenUsageMessages.DuplicateEntry); continue; }
+            // Case-insensitive, like the database's unique index.
+            if (!seen.Add((date, model!.ToLowerInvariant(), agentType.ToLowerInvariant())))
+            {
+                Error("model", TokenUsageMessages.DuplicateEntry);
+                continue;
+            }
             if (TokenCost.PriceOn(prices, model, date) is not { } price) { Error("model", TokenUsageMessages.NoPrice(model, date)); continue; }
 
             rows.Add(new TokenUsageRow
             {
                 UsageDate = date,
                 Model = price.Model,  // as stored, so one model never shows under two spellings
+                AgentType = agentType,
                 InputTokens = e.InputTokens,
                 CacheWrite5mTokens = e.CacheWrite5mTokens,
                 CacheWrite1hTokens = e.CacheWrite1hTokens,

@@ -17,9 +17,14 @@ public interface ITokenUsageRepository
     /// </summary>
     Task<TokenUsageSaveResult> ReplaceSessionAsync(string sessionId, string userId, string project, IReadOnlyList<TokenUsageRow> rows);
 
-    /// <summary>vTokenUsageDaily rows in [From, To], ordered UsageDate DESC, UserId, Project, Model.
-    /// <paramref name="userId"/> null = every user.</summary>
-    Task<IEnumerable<TokenUsageDaily>> QueryAsync(DateOnly from, DateOnly to, string? userId, string? project, string? model);
+    /// <summary>
+    /// vTokenUsageDaily rows in [From, To], summed over agent types unless <see cref="TokenUsageFilter.GroupByAgent"/>
+    /// (then AgentType is set). Ordered UsageDate DESC, UserId, Project, Model, then AgentType with main first.
+    /// </summary>
+    Task<IEnumerable<TokenUsageDaily>> QueryAsync(TokenUsageFilter filter);
+
+    /// <summary>Distinct TokenUsage agent types, main first then by name; <paramref name="userId"/> null = every user.</summary>
+    Task<IEnumerable<AgentTypeLookup>> GetAgentTypesAsync(string? userId);
 
     /// <summary>Every ModelPrice row of the given models.</summary>
     Task<IEnumerable<ModelPrice>> GetPricesAsync(IEnumerable<string> models);

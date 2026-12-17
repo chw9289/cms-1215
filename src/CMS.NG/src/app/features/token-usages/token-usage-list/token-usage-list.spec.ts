@@ -4,17 +4,17 @@ import { AuthService } from '@core/services/auth.service';
 import { LookupService } from '@core/services/lookup.service';
 import { clickPButton, provideTestingDefaults } from '@core/testing/test-providers';
 import { toIsoDate } from '@core/utils/date.util';
-import { TokenUsageResult } from '../token-usage.model';
+import { agentTypeLabel, TokenUsageResult } from '../token-usage.model';
 import { TokenUsageService } from '../token-usage.service';
 import { FILTERS_KEY, TokenUsageList, currentMonth, inputBreakdown } from './token-usage-list';
 
 describe('TokenUsageList', () => {
   const result: TokenUsageResult = {
     rows: [
-      { userId: 'dev1', usageDate: '2026-12-02', project: 'chw9289/cms-1215', model: 'claude-opus-5-5',
+      { userId: 'dev1', agentType: null, usageDate: '2026-12-02', project: 'chw9289/cms-1215', model: 'claude-opus-5-5',
         inputTokens: 1200, cacheWrite5mTokens: 30000, cacheWrite1hTokens: 80000, cacheReadTokens: 2500000,
         tokensIn: 2611200, outputTokens: 45000, costUsd: 2.0068 },
-      { userId: 'dev1', usageDate: '2026-12-01', project: 'chw9289/cms-1215', model: 'claude-haiku-5-5',
+      { userId: 'dev1', agentType: null, usageDate: '2026-12-01', project: 'chw9289/cms-1215', model: 'claude-haiku-5-5',
         inputTokens: 10, cacheWrite5mTokens: 0, cacheWrite1hTokens: 0, cacheReadTokens: 0,
         tokensIn: 10, outputTokens: 5, costUsd: 0.000004 },
     ],
@@ -44,7 +44,8 @@ describe('TokenUsageList', () => {
     sessionStorage.clear();
     service = jasmine.createSpyObj<TokenUsageService>('TokenUsageService', ['query']);
     service.query.and.returnValue(of(result));
-    lookups = jasmine.createSpyObj<LookupService>('LookupService', ['models', 'appUsers']);
+    lookups = jasmine.createSpyObj<LookupService>('LookupService', ['models', 'appUsers', 'agentTypes']);
+    lookups.agentTypes.and.returnValue(of([{ agentType: 'main' }, { agentType: 'Explore' }, { agentType: 'unknown' }]));
     lookups.models.and.returnValue(of([{ model: 'claude-haiku-5-5' }, { model: 'claude-opus-5-5' }]));
     lookups.appUsers.and.returnValue(of([{ pkid: 1, userId: 'dev1', userName: 'Dev One' }]));
     auth = jasmine.createSpyObj<AuthService>('AuthService', ['hasRole']);
@@ -67,6 +68,7 @@ describe('TokenUsageList', () => {
 
     expect(service.query).toHaveBeenCalledOnceWith({
       from: toIsoDate(month().from), to: toIsoDate(month().to), userId: null, project: null, model: null,
+      agentType: null, groupByAgent: false,
     });
     expect(rows().length).toBe(2);
     expect(rows()[0].textContent).toContain('2026-12-02');
@@ -111,13 +113,15 @@ describe('TokenUsageList', () => {
     expect(lookups.appUsers).toHaveBeenCalled();
   });
 
-  it('restores saved filters and saves the ones searched', async () => {
+  it('restores filters saved before agent types existed, with no agent filter and no split, and saves the ones searched', async () => {
     sessionStorage.setItem(FILTERS_KEY, JSON.stringify(
       { from: '2026-11-01', to: '2026-11-30', userId: null, project: 'cms', model: 'claude-opus-5-5' }));
     await create(false);
 
-    expect(service.query).toHaveBeenCalledOnceWith(
-      { from: '2026-11-01', to: '2026-11-30', userId: null, project: 'cms', model: 'claude-opus-5-5' });
+    expect(service.query).toHaveBeenCalledOnceWith({
+      from: '2026-11-01', to: '2026-11-30', userId: null, project: 'cms', model: 'claude-opus-5-5',
+      agentType: null, groupByAgent: false,
+    });
     expect(JSON.parse(sessionStorage.getItem(FILTERS_KEY)!).project).toBe('cms');
   });
 
@@ -131,6 +135,7 @@ describe('TokenUsageList', () => {
 
     expect(service.query).toHaveBeenCalledOnceWith({
       from: toIsoDate(month().from), to: toIsoDate(month().to), userId: null, project: null, model: null,
+      agentType: null, groupByAgent: false,
     });
   });
 
@@ -146,6 +151,89 @@ describe('TokenUsageList', () => {
 
     expect(service.query).not.toHaveBeenCalled();
     expect(el.querySelector('[data-testid="range-error"]')!.textContent).toContain('結束日期不可早於起始日期');
+  });
+
+  // ---------- agent types (#28) ----------
+
+  const splitResult: TokenUsageResult = {
+    rows: [
+      { ...result.rows[0], agentType: 'main', tokensIn: 100 },
+      { ...result.rows[0], agentType: 'Explore', tokensIn: 50 },
+      { ...result.rows[0], agentType: 'unknown', tokensIn: 5 },
+    ],
+    totals: result.totals,
+  };
+  const agentCells = () => [...el.querySelectorAll('[data-testid="agent-cell"]')].map((c) => c.textContent!.trim());
+  const checkGroupByAgent = async () => {
+    el.querySelector<HTMLElement>('[data-testid="group-by-agent"] input')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  };
+
+  it('has no 代理 column by default', async () => {
+    await create(false);
+
+    expect(el.querySelector('[data-testid="agent-header"]')).toBeNull();
+    expect(agentCells()).toEqual([]);
+  });
+
+  it('依代理分組 searches again split by agent and shows the 代理 column, main as 主對話', async () => {
+    await create(false);
+    service.query.calls.reset();
+    service.query.and.returnValue(of(splitResult));
+
+    await checkGroupByAgent();
+
+    expect(service.query).toHaveBeenCalledOnceWith(jasmine.objectContaining({ groupByAgent: true }));
+    expect(el.querySelector('[data-testid="agent-header"]')!.textContent).toContain('代理');
+    expect(agentCells()).toEqual(['主對話', 'Explore', '未知']);
+  });
+
+  it('the totals row is the same with or without the split', async () => {
+    await create(false);
+    const before = el.querySelector('[data-testid="totals-row"]')!.textContent!.replace(/\s+/g, '');
+    service.query.and.returnValue(of(splitResult));
+
+    await checkGroupByAgent();
+
+    expect(el.querySelector('[data-testid="totals-row"]')!.textContent!.replace(/\s+/g, '')).toBe(before);
+    expect(el.querySelector('[data-testid="totals-row"] td')!.getAttribute('colspan')).toBe('5');
+  });
+
+  it('loads agent types for the 代理 filter, with display labels', async () => {
+    await create(false);
+
+    const options = (fixture.componentInstance as unknown as { agentOptions(): { agentType: string; label: string }[] }).agentOptions();
+    expect(lookups.agentTypes).toHaveBeenCalled();
+    expect(options).toEqual([
+      { agentType: 'main', label: '主對話' },
+      { agentType: 'Explore', label: 'Explore' },
+      { agentType: 'unknown', label: '未知' },
+    ]);
+  });
+
+  it('restores and saves the agent filter and the split', async () => {
+    sessionStorage.setItem(FILTERS_KEY, JSON.stringify({
+      from: '2026-11-01', to: '2026-11-30', userId: null, project: null, model: null, agentType: 'Explore', groupByAgent: true,
+    }));
+    service.query.and.returnValue(of(splitResult));
+    await create(false);
+
+    expect(service.query).toHaveBeenCalledOnceWith({
+      from: '2026-11-01', to: '2026-11-30', userId: null, project: null, model: null, agentType: 'Explore', groupByAgent: true,
+    });
+    expect(el.querySelector('[data-testid="agent-header"]')).not.toBeNull();
+    const saved = JSON.parse(sessionStorage.getItem(FILTERS_KEY)!);
+    expect(saved.agentType).toBe('Explore');
+    expect(saved.groupByAgent).toBeTrue();
+  });
+
+  it('agentTypeLabel() shows main as 主對話 and unknown as 未知', () => {
+    expect(agentTypeLabel('main')).toBe('主對話');
+    expect(agentTypeLabel('unknown')).toBe('未知');
+    expect(agentTypeLabel('general-purpose')).toBe('general-purpose');
+    expect(agentTypeLabel(null)).toBe('');
   });
 
   it('inputBreakdown() lists the four kinds of input tokens', () => {

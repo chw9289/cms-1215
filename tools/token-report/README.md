@@ -14,7 +14,10 @@ so the session is never slowed down or blocked. `upload.js` then:
 2. Reads the session log (`<transcript>.jsonl`) and its subagent logs
    (`<transcript dir>/<sessionId>/subagents/agent-*.jsonl`).
 3. Counts each API response once (by `message.id`), skips `<synthetic>` entries, adds `-fast` to the
-   model name for fast-mode responses, and sums tokens per Taipei date (UTC+8) and model.
+   model name for fast-mode responses, and sums tokens per Taipei date (UTC+8), model and agent type.
+   The agent type is `main` for the session log. For a subagent log it is the `agentType` in the
+   `agent-<id>.meta.json` file next to it (`Explore`, `general-purpose`, a custom agent's name, ...), or
+   `unknown` when that file is missing or has none.
 4. Sends `{ project, usage }` to the CMS. `project` is the session folder's git `origin` remote as
    `owner/repo`, or the folder name when there is no remote.
 
@@ -69,6 +72,9 @@ node tools/token-report/backfill.js --days 2 --dry-run   # print the reports, se
 
 It prints one line per session (`<sessionId>  sent|rejected|failed|empty  <status>`) and a total.
 Backfill does not touch the pending queue. It needs `CMS_API_URL` and `CMS_API_KEY`, except with `--dry-run`.
+
+Usage reported before agent types were added (#28) is stored all as `main`. After pulling this version, run
+`backfill.js --days 30` once to re-send recent sessions split by agent type.
 
 ## Pending queue and errors
 

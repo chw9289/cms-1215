@@ -12,3 +12,5 @@
 .empty { text-align: center; color: #9ca3af; padding: 2rem; }
 .nowrap { white-space: nowrap; }
 .totals td { font-weight: 700; }
+
+.flag { display: inline-flex; align-items: center; gap: 0.5rem; height: 2.5rem; cursor: pointer; white-space: nowrap; }

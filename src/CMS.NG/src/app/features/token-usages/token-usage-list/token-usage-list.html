@@ -32,6 +32,18 @@
       <p-select inputId="f-model" name="model" [(ngModel)]="filters.model" [options]="models()"
                 optionLabel="model" optionValue="model" [showClear]="true" placeholder="全部" appendTo="body" styleClass="w-14" />
     </div>
+    <div class="form-field" data-testid="agent-filter">
+      <label for="f-agentType">代理</label>
+      <p-select inputId="f-agentType" name="agentType" [(ngModel)]="filters.agentType" [options]="agentOptions()"
+                optionLabel="label" optionValue="agentType" [showClear]="true" placeholder="全部" appendTo="body" styleClass="w-14" />
+    </div>
+    <div class="form-field">
+      <label class="flag">
+        <p-checkbox inputId="f-groupByAgent" name="groupByAgent" [(ngModel)]="filters.groupByAgent" [binary]="true"
+                    data-testid="group-by-agent" (onChange)="search()" />
+        依代理分組
+      </label>
+    </div>
     <div class="filter-actions">
       <p-button label="本月" icon="pi pi-refresh" severity="secondary" [outlined]="true" data-testid="reset-btn" (onClick)="resetFilters()" />
       <p-button label="查詢" icon="pi pi-search" type="submit" data-testid="search-btn" />
@@ -50,6 +62,9 @@
         <th>使用者</th>
         <th>專案</th>
         <th>模型</th>
+        @if (splitByAgent()) {
+          <th data-testid="agent-header">代理</th>
+        }
         <th class="col-num">輸入合計</th>
         <th class="col-num">輸出</th>
         <th class="col-num">費用 (牌價估算, USD)</th>
@@ -61,6 +76,9 @@
         <td>{{ r.userId }}</td>
         <td>{{ r.project }}</td>
         <td class="nowrap">{{ r.model }}</td>
+        @if (splitByAgent()) {
+          <td class="nowrap" data-testid="agent-cell">{{ agentLabel(r.agentType) }}</td>
+        }
         <td class="col-num" [pTooltip]="breakdown(r)" tooltipPosition="left" tooltipStyleClass="pre-line">{{ r.tokensIn | number: '1.0-0' }}</td>
         <td class="col-num">{{ r.outputTokens | number: '1.0-0' }}</td>
         <td class="col-num">{{ r.costUsd | number: '1.4-4' }}</td>
@@ -70,7 +88,7 @@
       @if (totals(); as t) {
         @if (rows().length) {
           <tr class="totals" data-testid="totals-row">
-            <td colspan="4">合計</td>
+            <td [attr.colspan]="splitByAgent() ? 5 : 4">合計</td>
             <td class="col-num" [pTooltip]="breakdown(t)" tooltipPosition="left" tooltipStyleClass="pre-line">{{ t.tokensIn | number: '1.0-0' }}</td>
             <td class="col-num">{{ t.outputTokens | number: '1.0-0' }}</td>
             <td class="col-num">{{ t.costUsd | number: '1.4-4' }}</td>
@@ -79,7 +97,7 @@
       }
     </ng-template>
     <ng-template #emptymessage>
-      <tr><td colspan="7" class="empty">查無資料</td></tr>
+      <tr><td [attr.colspan]="splitByAgent() ? 8 : 7" class="empty">查無資料</td></tr>
     </ng-template>
   </p-table>
 </section>

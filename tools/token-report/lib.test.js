@@ -34,6 +34,7 @@ test('each message.id counts once', () => {
     {
       usageDate: '2026-12-17',
       model: 'claude-opus-5-5',
+      agentType: 'main',
       inputTokens: 1,
       cacheWrite5mTokens: 2,
       cacheWrite1hTokens: 3,
@@ -119,12 +120,69 @@ test('sessionFiles finds subagent agent-*.jsonl only', () => {
 
 test('summarize fixture: main + subagent, deduped across files', () => {
   assert.deepEqual(lib.summarize(lib.sessionFiles(SESS1)), [
-    { usageDate: '2026-12-16', model: 'claude-opus-5-5', inputTokens: 10, cacheWrite5mTokens: 100, cacheWrite1hTokens: 200, cacheReadTokens: 1000, outputTokens: 50 },
-    { usageDate: '2026-12-17', model: 'claude-haiku-4-5', inputTokens: 20, cacheWrite5mTokens: 60, cacheWrite1hTokens: 0, cacheReadTokens: 70, outputTokens: 30 },
-    { usageDate: '2026-12-17', model: 'claude-opus-5-5', inputTokens: 1, cacheWrite5mTokens: 0, cacheWrite1hTokens: 0, cacheReadTokens: 500, outputTokens: 5 },
-    { usageDate: '2026-12-17', model: 'claude-opus-5-5-fast', inputTokens: 3, cacheWrite5mTokens: 0, cacheWrite1hTokens: 0, cacheReadTokens: 0, outputTokens: 7 },
-    { usageDate: '2026-12-17', model: 'claude-sonnet-4-6', inputTokens: 2, cacheWrite5mTokens: 40, cacheWrite1hTokens: 0, cacheReadTokens: 0, outputTokens: 4 },
+    { usageDate: '2026-12-16', model: 'claude-opus-5-5', agentType: 'main', inputTokens: 10, cacheWrite5mTokens: 100, cacheWrite1hTokens: 200, cacheReadTokens: 1000, outputTokens: 50 },
+    { usageDate: '2026-12-17', model: 'claude-haiku-4-5', agentType: 'general-purpose', inputTokens: 20, cacheWrite5mTokens: 60, cacheWrite1hTokens: 0, cacheReadTokens: 70, outputTokens: 30 },
+    { usageDate: '2026-12-17', model: 'claude-opus-5-5', agentType: 'main', inputTokens: 1, cacheWrite5mTokens: 0, cacheWrite1hTokens: 0, cacheReadTokens: 500, outputTokens: 5 },
+    { usageDate: '2026-12-17', model: 'claude-opus-5-5-fast', agentType: 'main', inputTokens: 3, cacheWrite5mTokens: 0, cacheWrite1hTokens: 0, cacheReadTokens: 0, outputTokens: 7 },
+    { usageDate: '2026-12-17', model: 'claude-sonnet-4-6', agentType: 'main', inputTokens: 2, cacheWrite5mTokens: 40, cacheWrite1hTokens: 0, cacheReadTokens: 0, outputTokens: 4 },
   ]);
+});
+
+const SESS_AGENTS = path.join(FIXTURES, 'sess-agents.jsonl');
+const SUB = path.join(FIXTURES, 'sess-agents', 'subagents');
+
+test('agentTypeFor: main transcript is main, subagents take agentType from their meta file', () => {
+  assert.equal(lib.agentTypeFor(SESS_AGENTS), 'main');
+  assert.equal(lib.agentTypeFor(path.join(SUB, 'agent-x1.jsonl')), 'Explore');
+  assert.equal(lib.agentTypeFor(path.join(SUB, 'agent-h1.jsonl')), 'Plan', 'trimmed');
+  assert.equal(lib.agentTypeFor(path.join(SUB, 'agent-z1.jsonl')), 'my-custom-agent');
+});
+
+test('agentTypeFor: forked-skill agent uses its agentType, not the skill name', () => {
+  assert.equal(lib.agentTypeFor(path.join(SUB, 'agent-f1.jsonl')), 'general-purpose');
+});
+
+test('agentTypeFor: missing, unparsable or blank meta gives unknown', () => {
+  assert.equal(lib.agentTypeFor(path.join(SUB, 'agent-n1.jsonl')), 'unknown');
+  assert.equal(lib.agentTypeFor(path.join(SUB, 'agent-n2.jsonl')), 'unknown');
+  assert.equal(lib.agentTypeFor(path.join(SUB, 'agent-n3.jsonl')), 'unknown');
+});
+
+test('agentTypeFor: an over-long agentType is cut to 100 characters', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tr-agent-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const sub = path.join(dir, 'subagents');
+  fs.mkdirSync(sub);
+  fs.writeFileSync(path.join(sub, 'agent-l.meta.json'), JSON.stringify({ agentType: 'x'.repeat(150) }));
+  assert.equal(lib.agentTypeFor(path.join(sub, 'agent-l.jsonl')), 'x'.repeat(100));
+});
+
+test('summarize fixture: one bucket per date + model + agent type, main first', () => {
+  const b = lib.summarize(lib.sessionFiles(SESS_AGENTS));
+  assert.deepEqual(
+    b.map((x) => [x.usageDate, x.model, x.agentType, x.inputTokens]),
+    [
+      ['2026-12-17', 'claude-haiku-4-5', 'Plan', 7],
+      ['2026-12-17', 'claude-opus-5-5', 'main', 1],
+      ['2026-12-17', 'claude-opus-5-5', 'Explore', 15], // two Explore runs summed, repeated lines counted once
+      ['2026-12-17', 'claude-opus-5-5', 'general-purpose', 100], // forked skill
+      ['2026-12-17', 'claude-opus-5-5', 'my-custom-agent', 2], // nested subagent under its own type
+      ['2026-12-17', 'claude-opus-5-5', 'unknown', 13], // missing + unparsable + blank meta
+      ['2026-12-18', 'claude-haiku-4-5', 'Plan', 8], // crossed Taipei midnight
+    ],
+  );
+});
+
+test('parseTranscriptLines puts every bucket under the given agent type', () => {
+  const l = line('m1', 'm', '2026-12-17T01:00:00Z', u(1, 0, 0, 0, 1));
+  assert.equal(lib.parseTranscriptLines([l], 'Explore')[0].agentType, 'Explore');
+  assert.equal(lib.parseTranscriptLines([l])[0].agentType, 'main');
+});
+
+test('buildReport sends agentType on every usage entry', () => {
+  const r = lib.buildReport('sess-agents', SESS_AGENTS, null);
+  assert.equal(r.usage.length, 7);
+  assert.ok(r.usage.every((e) => typeof e.agentType === 'string' && e.agentType.length > 0));
 });
 
 test('summarize of missing files is empty', () => {

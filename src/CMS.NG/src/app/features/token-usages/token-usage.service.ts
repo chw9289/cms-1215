@@ -12,10 +12,11 @@ export class TokenUsageService {
   /** Daily rows and their totals; blank filters are left out of the query string. */
   query(query: TokenUsageQuery): Observable<TokenUsageResult> {
     let params = new HttpParams().set('from', query.from).set('to', query.to);
-    for (const key of ['userId', 'project', 'model'] as const) {
+    for (const key of ['userId', 'project', 'model', 'agentType'] as const) {
       const value = query[key]?.trim();
       if (value) params = params.set(key, value);
     }
+    if (query.groupByAgent) params = params.set('groupByAgent', 'true');
     return this.http.get<TokenUsageResult>(this.baseUrl, { params });
   }
 }

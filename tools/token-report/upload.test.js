@@ -62,6 +62,7 @@ test('204: sends PUT with X-Api-Key, encoded session id and {project, usage}', a
   assert.equal(body.project, 'project-a');
   assert.equal(body.usage.length, 5);
   assert.deepEqual(Object.keys(body.usage[0]).sort(), [
+    'agentType',
     'cacheReadTokens',
     'cacheWrite1hTokens',
     'cacheWrite5mTokens',
