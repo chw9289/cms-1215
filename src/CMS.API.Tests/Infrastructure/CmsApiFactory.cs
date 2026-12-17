@@ -27,6 +27,9 @@ public class CmsApiFactory : WebApplicationFactory<Program>
     public FakeFeaturedPromoItemRepository FeaturedPromoItems { get; } = new();
     public FakeMenuRepository Menu { get; } = new();
 
+    /// <summary>Where this factory's error log goes (a fresh temp folder, deleted on dispose), never src/CMS.API/logs.</summary>
+    public string ErrorLogDirectory { get; } = Path.Combine(Path.GetTempPath(), "cms-api-tests", Guid.NewGuid().ToString("N"));
+
     public CmsApiFactory()
     {
         Courses = new FakeCourseRepository(Partners, CourseGroups, PublishStatuses);
@@ -37,6 +40,7 @@ public class CmsApiFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        builder.UseSetting("ErrorLog:Path", Path.Combine(ErrorLogDirectory, "cms-.log"));
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<IAppRoleRepository>();
@@ -68,5 +72,24 @@ public class CmsApiFactory : WebApplicationFactory<Program>
                 .AddAuthentication(TestAuthHandler.SchemeName)
                 .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { }));
         }
+    }
+
+    /// <summary>Everything written to the error log file so far ("" if nothing was).</summary>
+    public string ReadErrorLog()
+    {
+        if (!Directory.Exists(ErrorLogDirectory)) return "";
+        // The logger still holds the file open, so share it for writing.
+        return string.Concat(Directory.GetFiles(ErrorLogDirectory, "cms-*.log").Select(f =>
+        {
+            using var stream = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            return new StreamReader(stream).ReadToEnd();
+        }));
+    }
+
+    public override async ValueTask DisposeAsync()
+    {
+        await base.DisposeAsync();  // disposes the host and with it the logger, which releases the log file
+        try { Directory.Delete(ErrorLogDirectory, recursive: true); }
+        catch (IOException) { }  // already gone, or a derived factory still holds the file: temp, so leave it
     }
 }

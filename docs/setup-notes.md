@@ -15,6 +15,18 @@ In `src/CMS.API/appsettings.json` (`ConnectionStrings:CMS`):
 Server=.\SQLEXPRESS;Database=CMS;Trusted_Connection=True;TrustServerCertificate=True;Encrypt=False
 ```
 
+## Running database scripts
+
+```
+sqlcmd -S .\SQLEXPRESS -d CMS -E -C -f 65001 -i database\menu.sql
+```
+
+- `-C` trusts the server certificate (the `TrustServerCertificate=True` above). Without it, ODBC Driver 18's sqlcmd
+  refuses to connect.
+- `-f 65001` reads the script as UTF-8. The scripts are UTF-8 without a BOM, and without the flag sqlcmd reads them
+  in the system code page (Big5 here). `menu.sql` run that way reported success but inserted no seed rows;
+  re-running it with the flag fixed that (it is safe to re-run).
+
 ## Ports and environments
 
 - API: `http://localhost:5000` (`Properties/launchSettings.json`, HTTP only, no HTTPS redirect)
@@ -23,6 +35,17 @@ Server=.\SQLEXPRESS;Database=CMS;Trusted_Connection=True;TrustServerCertificate=
 - `environment.ts` (production) → `apiUrl: /api` — placeholder; set to the deployed API address
 - CORS allows any loopback origin (`localhost`, `127.0.0.1`, any port)
 - Swagger UI is enabled in all environments
+
+## Logging and errors
+
+- Serilog (`Services/ErrorLog.cs`): everything to the console, Warning and above to `src/CMS.API/logs/cms-<yyyyMMdd>.log`
+  (daily, 30 files kept; gitignored). Levels: `Serilog:MinimumLevel`; file: `ErrorLog:Path`, `ErrorLog:RetainedFileCountLimit`.
+- Unhandled exceptions: `Services/GlobalExceptionHandler.cs` logs them with method, path, user and trace id, and returns
+  500 problem+json with only the `traceId` (search the log for it). Log your own errors with `ILogger<T>.LogError(ex, ...)`.
+- Angular: `core/errors/global-error-handler.ts` (the app's `ErrorHandler`) keeps the console output and sends the error to
+  `POST /api/client-errors`, logged as `ClientErrorsController` "Client error at <route> by <userId>". Signed-in users only
+  (errors before login stay in the console); failed API calls are not sent; the same error once per 10 s, 20 per page load.
+- Tests write the log to a temp folder per `CmsApiFactory` (`ErrorLogDirectory`), never to `src/CMS.API/logs`.
 
 ## Package pins
 

@@ -9,6 +9,11 @@ var builder = WebApplication.CreateBuilder(args);
 
 DapperConfig.RegisterTypeHandlers();
 
+// Logging: console + warnings/errors to logs/cms-<date>.log (see ErrorLog). Unhandled exceptions: GlobalExceptionHandler.
+builder.Services.AddErrorLog();
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+
 builder.Services.AddSingleton<IDbConnectionFactory, SqlConnectionFactory>();
 builder.Services.AddScoped<IAppRoleRepository, AppRoleRepository>();
 builder.Services.AddScoped<IAppUserRepository, AppUserRepository>();
@@ -56,6 +61,8 @@ builder.Services.AddCors(options => options.AddPolicy(LocalhostCors, policy => p
     .AllowAnyMethod()));
 
 var app = builder.Build();
+
+app.UseExceptionHandler(); // first, so it catches exceptions from everything after it
 
 app.UseSwagger();
 app.UseSwaggerUI(); // served at /swagger
