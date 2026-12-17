@@ -49,6 +49,11 @@ public class LookupsController(ILookupRepository repo) : ControllerBase
     public async Task<ActionResult<IEnumerable<TrainingCenterLookup>>> TrainingCenters()
         => Ok(await repo.GetTrainingCentersAsync());
 
+    /// <summary>Models with a ModelPrice row, for the Token 使用量 filter.</summary>
+    [HttpGet("models")]
+    public async Task<ActionResult<IEnumerable<ModelLookup>>> Models([FromServices] ITokenUsageRepository tokenUsage)
+        => Ok(await tokenUsage.GetModelsAsync());
+
     /// <summary>PromoCode autocomplete: codes containing <paramref name="keyword"/>, newest first, at most <paramref name="take"/> (clamped to 1–100).</summary>
     [HttpGet("promotions")]
     public async Task<ActionResult<IEnumerable<PromotionLookup>>> Promotions([FromQuery] string? keyword, [FromQuery] int take = 20)

@@ -76,7 +76,7 @@ Database schema: `database/token-usage.sql` (new).
   ```
 
 - Validation, each failing rule a 400 `ValidationProblemDetails` with a field error (messages in Traditional Chinese):
-  - `sessionId` (route): 1–64 characters.
+  - `sessionId` (route): 1–64 characters, letters, digits, `-` and `_` only (Claude Code session ids are UUIDs).
   - `project`: required, at most 200 characters.
   - `usage`: 1–100 entries; no two entries with the same `usageDate` + `model`.
   - Each token count ≥ 0; an entry can't have all five counts at 0.
@@ -197,7 +197,7 @@ Menu: append to `database/menu.sql`, idempotent, in the 首頁 (Home) group:
 - `Token 使用量` / `Token usage`, route `/token-usages`, icon `pi pi-chart-bar`
 - `我的 API 金鑰` / `My API keys`, route `/api-keys`, icon `pi pi-key`
 
-with Menu grants for every existing AppRole, so every signed-in user sees both. Per ADR 0001, Menu grants are UI only; the API enforces the own-data rules above.
+with no grants, as `docs/feature-conventions.md` requires for items added after the initial seed: an Admin grants both items to the roles that should see them on 選單權限. Per ADR 0001, Menu grants are UI only; the API enforces the own-data rules above.
 
 ### Localization
 
@@ -223,7 +223,7 @@ Follows `docs/feature-conventions.md` (feature folders, `@core`/`@features` alia
 
 Good tests check behavior through the public interface (HTTP endpoints, component output, script output), not implementation details.
 
-- **Backend** (`CMS.API.Tests`, `WebApplicationFactory`, in-memory fakes, no DB): `FakeTokenUsageRepository`, `FakeModelPriceRepository`, `FakeAppUserApiKeyRepository` in `Infrastructure`. Test classes `TokenUsageReportsControllerTests`, `ApiKeysControllerTests`, `TokenUsagesControllerTests`. Cover:
+- **Backend** (`CMS.API.Tests`, `WebApplicationFactory`, in-memory fakes, no DB): `FakeTokenUsageRepository` (which also holds the `ModelPrice` rows) and `FakeApiKeyRepository` in `Infrastructure`. Test classes `TokenUsageReportsControllerTests`, `ApiKeysControllerTests`, `TokenUsagesControllerTests`. Cover:
   - API key auth: valid key → 204; missing, unknown, revoked key, inactive user → 401; JWT without key → 401; key on any other endpoint → 401.
   - Each validation rule → 400 with the field name.
   - Replace semantics: sending the same session twice stores one set of rows; a second report with fewer entries removes the missing ones.
@@ -233,7 +233,7 @@ Good tests check behavior through the public interface (HTTP endpoints, componen
   - Token usages: non-admin's `userId` ignored; admin filter works; totals; 366-day limit.
   - Reference: `AppUsersControllerTests`, `UseRealJwt` + `CreateClientAsAsync` from `docs/feature-conventions.md`.
 - **Frontend** (Karma/Jasmine): service specs for `TokenUsageService` and `ApiKeyService` (HttpTestingController); component specs for `TokenUsageList` (default month range, admin-only user filter, totals row) and `ApiKeyList` (create shows key once, revoke confirmation).
-- **Hook script** (`node --test tools/token-report`): fixture log files covering each response counted once by `message.id`, subagent logs included, `<synthetic>` skipped, `-fast` suffix, Taipei date split across midnight, git remote normalization (https, ssh, none), pending queue retry and removal.
+- **Hook script** (`node --test "tools/token-report/*.test.js"`): fixture log files covering each response counted once by `message.id`, subagent logs included, `<synthetic>` skipped, `-fast` suffix, Taipei date split across midnight, git remote normalization (https, ssh, none), pending queue retry and removal.
 - `DatabaseScriptEncodingTests` covers the new SQL script's BOM.
 
 ## Out of Scope
@@ -250,4 +250,4 @@ Good tests check behavior through the public interface (HTTP endpoints, componen
 - Claude Code doesn't guarantee the `SessionEnd` hook runs (e.g. when the terminal is killed); the pending queue and `backfill.js` cover that.
 - The session log format is internal to Claude Code and may change between versions. The parser should ignore unknown fields and lines it can't parse, and the fixtures should come from real logs.
 - Local logs are deleted after 30 days by default (`cleanupPeriodDays`), which bounds what `backfill.js` can recover.
-- To record in the build: an ADR for session-level replace + API-key auth, and `GLOSSARY.md` terms *Session report*, *API key*, *List-price estimate*.
+- Decision record: `docs/adr/0002-token-usage-session-reports-and-api-keys.md`. Glossary terms: *Session report*, *API key*, *List-price estimate*.

@@ -1,0 +1,158 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
+import { AuthService } from '@core/services/auth.service';
+import { LookupService } from '@core/services/lookup.service';
+import { clickPButton, provideTestingDefaults } from '@core/testing/test-providers';
+import { toIsoDate } from '@core/utils/date.util';
+import { TokenUsageResult } from '../token-usage.model';
+import { TokenUsageService } from '../token-usage.service';
+import { FILTERS_KEY, TokenUsageList, currentMonth, inputBreakdown } from './token-usage-list';
+
+describe('TokenUsageList', () => {
+  const result: TokenUsageResult = {
+    rows: [
+      { userId: 'dev1', usageDate: '2026-12-02', project: 'chw9289/cms-1215', model: 'claude-opus-5-5',
+        inputTokens: 1200, cacheWrite5mTokens: 30000, cacheWrite1hTokens: 80000, cacheReadTokens: 2500000,
+        tokensIn: 2611200, outputTokens: 45000, costUsd: 2.0068 },
+      { userId: 'dev1', usageDate: '2026-12-01', project: 'chw9289/cms-1215', model: 'claude-haiku-5-5',
+        inputTokens: 10, cacheWrite5mTokens: 0, cacheWrite1hTokens: 0, cacheReadTokens: 0,
+        tokensIn: 10, outputTokens: 5, costUsd: 0.000004 },
+    ],
+    totals: { inputTokens: 1210, cacheWrite5mTokens: 30000, cacheWrite1hTokens: 80000, cacheReadTokens: 2500000,
+      tokensIn: 2611210, outputTokens: 45005, costUsd: 2.006804 },
+  };
+
+  let fixture: ComponentFixture<TokenUsageList>;
+  let el: HTMLElement;
+  let service: jasmine.SpyObj<TokenUsageService>;
+  let lookups: jasmine.SpyObj<LookupService>;
+  let auth: jasmine.SpyObj<AuthService>;
+
+  async function create(isAdmin: boolean): Promise<void> {
+    auth.hasRole.and.returnValue(isAdmin);
+    fixture = TestBed.createComponent(TokenUsageList);
+    el = fixture.nativeElement;
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  const month = () => currentMonth();
+  const rows = () => el.querySelectorAll<HTMLElement>('[data-testid="usage-row"]');
+
+  beforeEach(async () => {
+    sessionStorage.clear();
+    service = jasmine.createSpyObj<TokenUsageService>('TokenUsageService', ['query']);
+    service.query.and.returnValue(of(result));
+    lookups = jasmine.createSpyObj<LookupService>('LookupService', ['models', 'appUsers']);
+    lookups.models.and.returnValue(of([{ model: 'claude-haiku-5-5' }, { model: 'claude-opus-5-5' }]));
+    lookups.appUsers.and.returnValue(of([{ pkid: 1, userId: 'dev1', userName: 'Dev One' }]));
+    auth = jasmine.createSpyObj<AuthService>('AuthService', ['hasRole']);
+
+    await TestBed.configureTestingModule({
+      imports: [TokenUsageList],
+      providers: [
+        ...provideTestingDefaults(),
+        { provide: TokenUsageService, useValue: service },
+        { provide: LookupService, useValue: lookups },
+        { provide: AuthService, useValue: auth },
+      ],
+    }).compileComponents();
+  });
+
+  afterEach(() => sessionStorage.clear());
+
+  it('queries the current month by default and renders a row per day + project + model', async () => {
+    await create(false);
+
+    expect(service.query).toHaveBeenCalledOnceWith({
+      from: toIsoDate(month().from), to: toIsoDate(month().to), userId: null, project: null, model: null,
+    });
+    expect(rows().length).toBe(2);
+    expect(rows()[0].textContent).toContain('2026-12-02');
+    expect(rows()[0].textContent).toContain('chw9289/cms-1215');
+    expect(rows()[0].textContent).toContain('2,611,200');
+    expect(rows()[0].textContent).toContain('45,000');
+    expect(rows()[0].textContent).toContain('2.0068');
+  });
+
+  it('currentMonth() runs from the 1st to the last day of the month', () => {
+    const m = currentMonth(new Date(2024, 1, 15));
+    expect(toIsoDate(m.from)).toBe('2024-02-01');
+    expect(toIsoDate(m.to)).toBe('2024-02-29');
+  });
+
+  it('shows a totals row', async () => {
+    await create(false);
+
+    const totals = el.querySelector<HTMLElement>('[data-testid="totals-row"]')!;
+    expect(totals.textContent).toContain('合計');
+    expect(totals.textContent).toContain('2,611,210');
+    expect(totals.textContent).toContain('45,005');
+    expect(totals.textContent).toContain('2.0068');
+  });
+
+  it('hides the totals row when there are no rows', async () => {
+    service.query.and.returnValue(of({ rows: [], totals: result.totals }));
+    await create(false);
+
+    expect(el.querySelector('[data-testid="totals-row"]')).toBeNull();
+    expect(el.textContent).toContain('查無資料');
+  });
+
+  it('shows the user filter and loads users only for admins', async () => {
+    await create(false);
+    expect(el.querySelector('[data-testid="user-filter"]')).toBeNull();
+    expect(lookups.appUsers).not.toHaveBeenCalled();
+
+    fixture.destroy();
+    await create(true);
+    expect(el.querySelector('[data-testid="user-filter"]')).not.toBeNull();
+    expect(lookups.appUsers).toHaveBeenCalled();
+  });
+
+  it('restores saved filters and saves the ones searched', async () => {
+    sessionStorage.setItem(FILTERS_KEY, JSON.stringify(
+      { from: '2026-11-01', to: '2026-11-30', userId: null, project: 'cms', model: 'claude-opus-5-5' }));
+    await create(false);
+
+    expect(service.query).toHaveBeenCalledOnceWith(
+      { from: '2026-11-01', to: '2026-11-30', userId: null, project: 'cms', model: 'claude-opus-5-5' });
+    expect(JSON.parse(sessionStorage.getItem(FILTERS_KEY)!).project).toBe('cms');
+  });
+
+  it('本月 resets the filters to the current month', async () => {
+    sessionStorage.setItem(FILTERS_KEY, JSON.stringify(
+      { from: '2026-11-01', to: '2026-11-30', userId: null, project: 'cms', model: null }));
+    await create(false);
+    service.query.calls.reset();
+
+    clickPButton(el, 'reset-btn');
+
+    expect(service.query).toHaveBeenCalledOnceWith({
+      from: toIsoDate(month().from), to: toIsoDate(month().to), userId: null, project: null, model: null,
+    });
+  });
+
+  it('does not query when the end date is before the start date', async () => {
+    await create(false);
+    service.query.calls.reset();
+    const component = fixture.componentInstance as unknown as { filters: { from: Date; to: Date }; search(): void };
+    component.filters.from = new Date(2026, 11, 10);
+    component.filters.to = new Date(2026, 11, 1);
+
+    component.search();
+    fixture.detectChanges();
+
+    expect(service.query).not.toHaveBeenCalled();
+    expect(el.querySelector('[data-testid="range-error"]')!.textContent).toContain('結束日期不可早於起始日期');
+  });
+
+  it('inputBreakdown() lists the four kinds of input tokens', () => {
+    const text = inputBreakdown(result.rows[0]);
+    expect(text).toContain('輸入 1,200');
+    expect(text).toContain('快取寫入 (5 分鐘) 30,000');
+    expect(text).toContain('快取寫入 (1 小時) 80,000');
+    expect(text).toContain('快取讀取 2,500,000');
+  });
+});
