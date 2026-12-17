@@ -18,14 +18,14 @@ Server=.\SQLEXPRESS;Database=CMS;Trusted_Connection=True;TrustServerCertificate=
 ## Running database scripts
 
 ```
-sqlcmd -S .\SQLEXPRESS -d CMS -E -C -f 65001 -i database\menu.sql
+sqlcmd -S .\SQLEXPRESS -d CMS -E -C -i database\menu.sql
 ```
 
 - `-C` trusts the server certificate (the `TrustServerCertificate=True` above). Without it, ODBC Driver 18's sqlcmd
   refuses to connect.
-- `-f 65001` reads the script as UTF-8. The scripts are UTF-8 without a BOM, and without the flag sqlcmd reads them
-  in the system code page (Big5 here). `menu.sql` run that way reported success but inserted no seed rows;
-  re-running it with the flag fixed that (it is safe to re-run).
+- `database/*.sql` are saved as UTF-8 with a BOM, which sqlcmd and SSMS read correctly. Without the BOM, sqlcmd reads
+  a script in the system code page (Big5 here): Chinese text is garbled, and `menu.sql` once reported success with no
+  seed rows. Save new scripts as "UTF-8 with BOM"; `DatabaseScriptEncodingTests` fails the build otherwise.
 
 ## Ports and environments
 

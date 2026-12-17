@@ -1,4 +1,4 @@
-USE [CMS]
+﻿USE [CMS]
 GO
 /*
   Dynamic sidebar menu: menu groups, menu items, and which AppRoles may see each item (menu grants).
