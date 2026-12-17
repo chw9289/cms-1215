@@ -22,3 +22,19 @@ _Avoid_: permission, privilege, access right, menu authorization (that is the na
 **Inactive** — A Menu group or Menu item with its active flag off: hidden from everyone, Admin included, while its
 Menu grants are kept. Use it to take an entry out of the menu temporarily instead of deleting it.
 _Avoid_: disabled, hidden, archived.
+
+## Token usage
+
+**Session report** (工作階段回報) — What the Claude Code hook sends when a session ends: the session's token usage,
+split by Taipei date and model, for one project. Stored as `TokenUsage` rows. A new Session report for the same
+session replaces the stored one, so a resumed session or a retry never counts twice (see ADR 0002).
+_Avoid_: usage upload, token log, daily report (the daily figures are a view over Session reports).
+
+**API key** (API 金鑰) — A personal secret a user creates on 我的 API 金鑰 for one machine, so the hook can send
+Session reports without signing in. Accepted only by the Session report endpoint; shown once, stored as a hash;
+revoked keys stay listed.
+_Avoid_: token (that is the JWT, or the unit of model usage), access key, password.
+
+**List-price estimate** (牌價估算) — The cost of a Session report computed from `ModelPrice`, Anthropic's published
+per-token prices. Not what is billed: it ignores discounts, subscription plans and some price modifiers.
+_Avoid_: cost (alone), bill, spend.

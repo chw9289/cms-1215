@@ -119,3 +119,27 @@ BEGIN
 		FROM [dbo].[MenuItem] WHERE MenuGroup_pkid = @adminGroup;
 END
 GO
+
+-- Token 使用量 Token usage (every signed-in user: own rows; Admin: everyone's). Needs database/token-usage.sql.
+IF NOT EXISTS (SELECT 1 FROM [dbo].[MenuItem] WHERE Route = N'/token-usages')
+BEGIN
+	DECLARE @homeGroup int = (SELECT MenuGroup_pkid FROM [dbo].[MenuItem] WHERE Route = N'/featured-promo-items');
+	IF @homeGroup IS NULL SELECT TOP 1 @homeGroup = pkid FROM [dbo].[MenuGroup] WHERE LabelEn = N'Home' ORDER BY pkid;
+	IF @homeGroup IS NOT NULL
+		INSERT INTO [dbo].[MenuItem] (MenuGroup_pkid, LabelZh, LabelEn, Route, Icon, DisplayOrder)
+		SELECT @homeGroup, N'Token 使用量', N'Token usage', N'/token-usages', N'pi pi-chart-bar', ISNULL(MAX(DisplayOrder), 0) + 1
+		FROM [dbo].[MenuItem] WHERE MenuGroup_pkid = @homeGroup;
+END
+GO
+
+-- 我的 API 金鑰 My API keys (every signed-in user manages their own keys).
+IF NOT EXISTS (SELECT 1 FROM [dbo].[MenuItem] WHERE Route = N'/api-keys')
+BEGIN
+	DECLARE @homeGroup int = (SELECT MenuGroup_pkid FROM [dbo].[MenuItem] WHERE Route = N'/token-usages');
+	IF @homeGroup IS NULL SELECT TOP 1 @homeGroup = pkid FROM [dbo].[MenuGroup] WHERE LabelEn = N'Home' ORDER BY pkid;
+	IF @homeGroup IS NOT NULL
+		INSERT INTO [dbo].[MenuItem] (MenuGroup_pkid, LabelZh, LabelEn, Route, Icon, DisplayOrder)
+		SELECT @homeGroup, N'我的 API 金鑰', N'My API keys', N'/api-keys', N'pi pi-key', ISNULL(MAX(DisplayOrder), 0) + 1
+		FROM [dbo].[MenuItem] WHERE MenuGroup_pkid = @homeGroup;
+END
+GO

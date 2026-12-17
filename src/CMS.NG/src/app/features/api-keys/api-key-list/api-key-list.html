@@ -1,0 +1,84 @@
+<header class="page-header">
+  <div class="title">
+    <h1>我的 API 金鑰 My API keys</h1>
+    <span class="subtitle">供 Claude Code 回報 Token 使用量（tools/token-report）。每台電腦建議使用一把金鑰。</span>
+  </div>
+  <div class="actions">
+    <p-button label="新增金鑰" icon="pi pi-plus" severity="success" data-testid="add-btn" (onClick)="openCreate()" />
+  </div>
+</header>
+
+<section class="page-card flush">
+  <p-table [value]="keys()" dataKey="pkid" [loading]="loading()">
+    <ng-template #header>
+      <tr>
+        <th>名稱</th>
+        <th style="width: 10rem">金鑰前綴</th>
+        <th style="width: 11rem">建立時間</th>
+        <th style="width: 11rem">最後使用時間</th>
+        <th style="width: 13rem">狀態</th>
+        <th class="col-actions">操作</th>
+      </tr>
+    </ng-template>
+    <ng-template #body let-k>
+      <tr data-testid="key-row">
+        <td>{{ k.name }}</td>
+        <td><code>{{ k.keyPrefix }}…</code></td>
+        <td class="nowrap">{{ k.createdAt + 'Z' | date: 'yyyy-MM-dd HH:mm' }}</td>
+        <td class="nowrap">
+          @if (k.lastUsedAt) {
+            {{ k.lastUsedAt + 'Z' | date: 'yyyy-MM-dd HH:mm' }}
+          } @else {
+            <span class="muted">—</span>
+          }
+        </td>
+        <td>
+          @if (k.revokedAt) {
+            <p-tag severity="secondary" [value]="'已撤銷 ' + (k.revokedAt + 'Z' | date: 'yyyy-MM-dd')" data-testid="revoked-tag" />
+          } @else {
+            <p-tag severity="success" value="使用中" />
+          }
+        </td>
+        <td class="col-actions">
+          @if (!k.revokedAt) {
+            <p-button icon="pi pi-ban" [text]="true" [rounded]="true" severity="danger"
+                      pTooltip="撤銷" tooltipPosition="top" ariaLabel="撤銷" data-testid="revoke-btn" (onClick)="revoke(k)" />
+          }
+        </td>
+      </tr>
+    </ng-template>
+    <ng-template #emptymessage>
+      <tr><td colspan="6" class="empty">尚未建立金鑰</td></tr>
+    </ng-template>
+  </p-table>
+</section>
+
+<p-dialog header="新增金鑰" [(visible)]="createVisible" [modal]="true" [style]="{ width: '28rem' }" data-testid="create-dialog">
+  <form (ngSubmit)="save()">
+    <div class="form-field">
+      <label for="key-name">名稱</label>
+      <input pInputText id="key-name" name="name" [(ngModel)]="newName" maxlength="100" placeholder="例：公司筆電" required />
+    </div>
+    <div class="dialog-actions">
+      <p-button label="取消" severity="secondary" [outlined]="true" (onClick)="createVisible = false" />
+      <p-button label="建立" icon="pi pi-check" type="submit" data-testid="save-btn" [disabled]="!newName.trim() || saving()" />
+    </div>
+  </form>
+</p-dialog>
+
+<p-dialog header="金鑰已建立" [visible]="!!created()" (visibleChange)="$event || closeCreated()" [modal]="true"
+          [closable]="true" [style]="{ width: '40rem' }" data-testid="created-dialog">
+  @if (created(); as c) {
+    <p class="warning" data-testid="shown-once"><i class="pi pi-exclamation-triangle"></i> {{ warning }}</p>
+    <div class="key-box">
+      <code data-testid="full-key">{{ c.key }}</code>
+      <p-button icon="pi pi-copy" [text]="true" ariaLabel="複製金鑰" pTooltip="複製" data-testid="copy-btn" (onClick)="copy(c.key)" />
+    </div>
+    <p>在這台電腦設定以下環境變數，再依 <code>tools/token-report/README.md</code> 加入 Claude Code 的 SessionEnd hook：</p>
+    <pre class="env" data-testid="env-vars">CMS_API_URL={{ apiRoot }}
+CMS_API_KEY={{ c.key }}</pre>
+    <div class="dialog-actions">
+      <p-button label="我已保存金鑰" icon="pi pi-check" data-testid="done-btn" (onClick)="closeCreated()" />
+    </div>
+  }
+</p-dialog>

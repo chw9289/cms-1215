@@ -60,11 +60,21 @@ export interface PromotionLookup {
   description: string;
 }
 
+/** A model with a ModelPrice row (Token 使用量 filter). */
+export interface ModelLookup {
+  model: string;
+}
+
 /** Slim lists for dropdowns: GET /api/lookups/{plural}. */
 @Injectable({ providedIn: 'root' })
 export class LookupService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = `${environment.apiUrl}/lookups`;
+
+  /** Models with a price, by name. */
+  models(): Observable<ModelLookup[]> {
+    return this.http.get<ModelLookup[]>(`${this.baseUrl}/models`);
+  }
 
   appUsers(): Observable<AppUserLookup[]> {
     return this.http.get<AppUserLookup[]>(`${this.baseUrl}/app-users`);

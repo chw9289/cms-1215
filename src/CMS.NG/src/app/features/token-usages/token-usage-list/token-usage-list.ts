@@ -1,0 +1,134 @@
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { DecimalPipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { catchError, of, Subscription } from 'rxjs';
+import { ButtonModule } from 'primeng/button';
+import { DatePickerModule } from 'primeng/datepicker';
+import { InputTextModule } from 'primeng/inputtext';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
+import { TooltipModule } from 'primeng/tooltip';
+import { ADMIN_ROLE, AuthService } from '@core/services/auth.service';
+import { AppUserLookup, LookupService, ModelLookup } from '@core/services/lookup.service';
+import { parseIsoDate, toIsoDate } from '@core/utils/date.util';
+import { sessionState } from '@core/utils/session-state';
+import { TokenUsageDaily, TokenUsageQuery, TokenUsageTotals } from '../token-usage.model';
+import { TokenUsageService } from '../token-usage.service';
+
+export const FILTERS_KEY = 'token-usage-list-filters';
+
+interface FilterModel {
+  from: Date | null;
+  to: Date | null;
+  userId: string | null;
+  project: string | null;
+  model: string | null;
+}
+
+/** The current month, first to last day (local time; the app's users are in Taipei). */
+export function currentMonth(now = new Date()): { from: Date; to: Date } {
+  return {
+    from: new Date(now.getFullYear(), now.getMonth(), 1),
+    to: new Date(now.getFullYear(), now.getMonth() + 1, 0),
+  };
+}
+
+const defaultFilters = (): FilterModel => ({ ...currentMonth(), userId: null, project: null, model: null });
+
+/** Tooltip for 輸入合計: the four kinds of input tokens. */
+export function inputBreakdown(r: Pick<TokenUsageDaily, 'inputTokens' | 'cacheWrite5mTokens' | 'cacheWrite1hTokens' | 'cacheReadTokens'>): string {
+  const n = (v: number) => v.toLocaleString('en-US');
+  return `輸入 ${n(r.inputTokens)}\n快取寫入 (5 分鐘) ${n(r.cacheWrite5mTokens)}\n`
+    + `快取寫入 (1 小時) ${n(r.cacheWrite1hTokens)}\n快取讀取 ${n(r.cacheReadTokens)}`;
+}
+
+/** Token 使用量: daily Claude Code usage. Admins pick any user; everyone else sees only their own rows (the API enforces it). */
+@Component({
+  selector: 'app-token-usage-list',
+  imports: [DecimalPipe, FormsModule, ButtonModule, DatePickerModule, InputTextModule, SelectModule, TableModule, TooltipModule],
+  templateUrl: './token-usage-list.html',
+  styleUrl: './token-usage-list.scss',
+})
+export class TokenUsageList implements OnInit {
+  private readonly service = inject(TokenUsageService);
+  private readonly lookups = inject(LookupService);
+  private readonly auth = inject(AuthService);
+
+  protected readonly isAdmin = this.auth.hasRole(ADMIN_ROLE);
+  protected readonly rows = signal<TokenUsageDaily[]>([]);
+  protected readonly totals = signal<TokenUsageTotals | null>(null);
+  protected readonly loading = signal(false);
+  protected readonly users = signal<AppUserLookup[]>([]);
+  protected readonly models = signal<ModelLookup[]>([]);
+  protected readonly userOptions = computed(() =>
+    this.users().map((u) => ({ userId: u.userId, label: `${u.userId} ${u.userName}` })),
+  );
+  protected readonly breakdown = inputBreakdown;
+
+  protected filters: FilterModel = defaultFilters();
+  /** Shown above the table: why 查詢 did nothing. */
+  protected readonly rangeError = signal<string | null>(null);
+
+  ngOnInit(): void {
+    this.filters = fromQuery(sessionState.get<TokenUsageQuery>(FILTERS_KEY));
+    this.lookups.models().pipe(catchError(() => of([] as ModelLookup[]))).subscribe((m) => this.models.set(m));
+    if (this.isAdmin)
+      this.lookups.appUsers().pipe(catchError(() => of([] as AppUserLookup[]))).subscribe((u) => this.users.set(u));
+    this.search();
+  }
+
+  protected resetFilters(): void {
+    this.filters = defaultFilters();
+    this.search();
+  }
+
+  private pending?: Subscription;
+
+  protected search(): void {
+    const { from, to } = this.filters;
+    if (!(from instanceof Date) || !(to instanceof Date)) {
+      this.rangeError.set('請選擇起訖日期。');
+      return;
+    }
+    if (to < from) {
+      this.rangeError.set('結束日期不可早於起始日期。');
+      return;
+    }
+    this.rangeError.set(null);
+
+    const query = toQuery(this.filters);
+    sessionState.set(FILTERS_KEY, query);
+    this.loading.set(true);
+    this.pending?.unsubscribe(); // a slower answer to an older search must not replace this one
+    this.pending = this.service.query(query).subscribe({
+      next: (result) => {
+        this.rows.set(result.rows);
+        this.totals.set(result.totals);
+        this.loading.set(false);
+      },
+      error: () => this.loading.set(false),
+    });
+  }
+}
+
+function toQuery(f: FilterModel): TokenUsageQuery {
+  return {
+    from: toIsoDate(f.from!),
+    to: toIsoDate(f.to!),
+    userId: f.userId?.trim() || null,
+    project: f.project?.trim() || null,
+    model: f.model?.trim() || null,
+  };
+}
+
+function fromQuery(q: TokenUsageQuery | null): FilterModel {
+  if (!q) return defaultFilters();
+  const month = currentMonth();
+  return {
+    from: parseIsoDate(q.from) ?? month.from,
+    to: parseIsoDate(q.to) ?? month.to,
+    userId: q.userId ?? null,
+    project: q.project ?? null,
+    model: q.model ?? null,
+  };
+}

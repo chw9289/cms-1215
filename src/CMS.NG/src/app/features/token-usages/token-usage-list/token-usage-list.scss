@@ -1,0 +1,14 @@
+.filter-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1rem; }
+.filter-bar .form-field { margin-bottom: 0; }
+.filter-actions { display: flex; gap: 0.5rem; margin-left: auto; }
+
+.range { display: flex; align-items: center; gap: 0.5rem; }
+.range-sep { color: #6b7280; }
+.range-error { color: #dc2626; margin: 0.75rem 0 0; }
+
+:host ::ng-deep .w-14 { width: 14rem; }
+:host ::ng-deep .pre-line .p-tooltip-text { white-space: pre-line; }
+
+.empty { text-align: center; color: #9ca3af; padding: 2rem; }
+.nowrap { white-space: nowrap; }
+.totals td { font-weight: 700; }

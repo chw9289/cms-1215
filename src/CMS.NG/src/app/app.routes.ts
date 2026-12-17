@@ -203,6 +203,19 @@ const protectedRoutes: Routes = [
       import('@features/menu-authorizations/menu-authorization/menu-authorization').then((m) => m.MenuAuthorization),
   },
   {
+    // Token 使用量: read-only daily Claude Code usage (Admins see everyone; the API limits others to themselves).
+    path: 'token-usages',
+    title: 'Token 使用量 Token usage',
+    loadComponent: () =>
+      import('@features/token-usages/token-usage-list/token-usage-list').then((m) => m.TokenUsageList),
+  },
+  {
+    // 我的 API 金鑰: the signed-in user's own keys for the token report hook.
+    path: 'api-keys',
+    title: '我的 API 金鑰 My API keys',
+    loadComponent: () => import('@features/api-keys/api-key-list/api-key-list').then((m) => m.ApiKeyList),
+  },
+  {
     // The signed-in user's own profile (every role).
     path: 'profile',
     title: '個人資料 My Profile',
