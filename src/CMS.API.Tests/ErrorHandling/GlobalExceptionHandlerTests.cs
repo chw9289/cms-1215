@@ -60,10 +60,16 @@ public class GlobalExceptionHandlerTests : IDisposable
     [Fact]
     public async Task SuccessfulRequest_WritesNothingToErrorLogFile()
     {
-        var res = await _factory.CreateClient().GetAsync(Url);
+        // Starting the host can log framework warnings of its own (on a fresh Linux CI runner, ASP.NET Core
+        // data protection warns while it creates its first key), so only what the request adds counts.
+        var client = _factory.CreateClient();
+        var beforeRequest = _factory.ReadErrorLog();
+
+        var res = await client.GetAsync(Url);
         res.EnsureSuccessStatusCode();
 
-        Assert.Equal("", _factory.ReadErrorLog());
+        var added = _factory.ReadErrorLog()[beforeRequest.Length..];
+        Assert.True(added.Length == 0, $"The request wrote to the error log:{Environment.NewLine}{added}");
     }
 
     [Fact]
