@@ -76,7 +76,7 @@ export class PartnerForm implements OnInit {
     const done = (pkid: number) => {
       this.saving.set(false);
       this.messages.add({ severity: 'success', summary: '已儲存', detail: request.name });
-      this.router.navigate(['/partners', pkid]);
+      void this.router.navigate(['/partners', pkid]);
     };
     const failed = () => this.saving.set(false); // error toast comes from httpErrorInterceptor
 
@@ -89,7 +89,7 @@ export class PartnerForm implements OnInit {
 
   protected cancel(): void {
     const id = this.id();
-    this.router.navigate(id !== undefined ? ['/partners', id] : ['/partners']);
+    void this.router.navigate(id !== undefined ? ['/partners', id] : ['/partners']);
   }
 }
 

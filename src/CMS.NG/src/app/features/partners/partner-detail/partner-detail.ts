@@ -38,16 +38,16 @@ export class PartnerDetail implements OnInit {
   }
 
   protected back(): void {
-    this.router.navigate(['/partners']);
+    void this.router.navigate(['/partners']);
   }
 
   /** 查看課程 — Course list filtered by this record. */
   protected courses(): void {
-    this.router.navigate(['/courses'], { queryParams: { partnerPkid: +this.id() } });
+    void this.router.navigate(['/courses'], { queryParams: { partnerPkid: +this.id() } });
   }
 
   protected edit(): void {
-    this.router.navigate(['/partners', this.id(), 'edit']);
+    void this.router.navigate(['/partners', this.id(), 'edit']);
   }
 
   protected remove(): void {

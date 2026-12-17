@@ -89,11 +89,11 @@ export class CourseDetail implements OnInit {
   }
 
   protected back(): void {
-    this.router.navigate(['/courses']);
+    void this.router.navigate(['/courses']);
   }
 
   protected edit(): void {
-    this.router.navigate(['/courses', this.id(), 'edit']);
+    void this.router.navigate(['/courses', this.id(), 'edit']);
   }
 
   protected remove(): void {

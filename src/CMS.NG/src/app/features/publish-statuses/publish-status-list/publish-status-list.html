@@ -20,13 +20,13 @@
            (onPage)="onPage($event)" (onSort)="onSort($event)">
     <ng-template #header>
       <tr>
-        <th pSortableColumn="pkid" style="width: 7rem">主代碼 <p-sortIcon field="pkid" /></th>
-        <th pSortableColumn="description">狀態說明 <p-sortIcon field="description" /></th>
-        <th pSortableColumn="isDraft" class="col-num" style="width: 8rem">草稿 <p-sortIcon field="isDraft" /></th>
-        <th pSortableColumn="isPublished" class="col-num" style="width: 8rem">已發布 <p-sortIcon field="isPublished" /></th>
-        <th pSortableColumn="isDiscontinued" class="col-num" style="width: 8rem">已停用 <p-sortIcon field="isDiscontinued" /></th>
-        <th class="col-num" style="width: 7rem">對應課程</th>
-        <th class="col-actions">操作</th>
+        <th scope="col" pSortableColumn="pkid" style="width: 7rem">主代碼 <p-sortIcon field="pkid" /></th>
+        <th scope="col" pSortableColumn="description">狀態說明 <p-sortIcon field="description" /></th>
+        <th scope="col" pSortableColumn="isDraft" class="col-num" style="width: 8rem">草稿 <p-sortIcon field="isDraft" /></th>
+        <th scope="col" pSortableColumn="isPublished" class="col-num" style="width: 8rem">已發布 <p-sortIcon field="isPublished" /></th>
+        <th scope="col" pSortableColumn="isDiscontinued" class="col-num" style="width: 8rem">已停用 <p-sortIcon field="isDiscontinued" /></th>
+        <th scope="col" class="col-num" style="width: 7rem">對應課程</th>
+        <th scope="col" class="col-actions">操作</th>
       </tr>
     </ng-template>
     <ng-template #body let-s>

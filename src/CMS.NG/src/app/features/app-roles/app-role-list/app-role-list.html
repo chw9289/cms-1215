@@ -20,13 +20,13 @@
            (onPage)="onPage($event)" (onSort)="onSort($event)">
     <ng-template #header>
       <tr>
-        <th pSortableColumn="pkid" style="width: 7rem">主代碼 <p-sortIcon field="pkid" /></th>
-        <th pSortableColumn="roleId">角色代碼 <p-sortIcon field="roleId" /></th>
-        <th pSortableColumn="roleName">角色名稱 <p-sortIcon field="roleName" /></th>
-        <th pSortableColumn="permissionLevel" class="col-num" style="width: 9rem">權限等級 <p-sortIcon field="permissionLevel" /></th>
-        <th pSortableColumn="description">描述 <p-sortIcon field="description" /></th>
-        <th pSortableColumn="userCount" class="col-num" style="width: 8rem">使用者數 <p-sortIcon field="userCount" /></th>
-        <th class="col-actions">操作</th>
+        <th scope="col" pSortableColumn="pkid" style="width: 7rem">主代碼 <p-sortIcon field="pkid" /></th>
+        <th scope="col" pSortableColumn="roleId">角色代碼 <p-sortIcon field="roleId" /></th>
+        <th scope="col" pSortableColumn="roleName">角色名稱 <p-sortIcon field="roleName" /></th>
+        <th scope="col" pSortableColumn="permissionLevel" class="col-num" style="width: 9rem">權限等級 <p-sortIcon field="permissionLevel" /></th>
+        <th scope="col" pSortableColumn="description">描述 <p-sortIcon field="description" /></th>
+        <th scope="col" pSortableColumn="userCount" class="col-num" style="width: 8rem">使用者數 <p-sortIcon field="userCount" /></th>
+        <th scope="col" class="col-actions">操作</th>
       </tr>
     </ng-template>
     <ng-template #body let-role>

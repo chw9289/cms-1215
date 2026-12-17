@@ -111,20 +111,20 @@ export class PublishStatusList implements OnInit {
   }
 
   protected add(): void {
-    this.router.navigate(['/publish-statuses/new']);
+    void this.router.navigate(['/publish-statuses/new']);
   }
 
   protected view(s: PublishStatus): void {
-    this.router.navigate(['/publish-statuses', s.pkid]);
+    void this.router.navigate(['/publish-statuses', s.pkid]);
   }
 
   /** 查看課程 — Course list filtered by this row. */
   protected courses(x: { pkid: number }): void {
-    this.router.navigate(['/courses'], { queryParams: { publishStatusPkid: x.pkid } });
+    void this.router.navigate(['/courses'], { queryParams: { publishStatusPkid: x.pkid } });
   }
 
   protected edit(s: PublishStatus): void {
-    this.router.navigate(['/publish-statuses', s.pkid, 'edit']);
+    void this.router.navigate(['/publish-statuses', s.pkid, 'edit']);
   }
 
   protected remove(s: PublishStatus): void {
