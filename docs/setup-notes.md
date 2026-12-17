@@ -24,6 +24,17 @@ Server=.\SQLEXPRESS;Database=CMS;Trusted_Connection=True;TrustServerCertificate=
 - CORS allows any loopback origin (`localhost`, `127.0.0.1`, any port)
 - Swagger UI is enabled in all environments
 
+## Logging and errors
+
+- Serilog (`Services/ErrorLog.cs`): everything to the console, Warning and above to `src/CMS.API/logs/cms-<yyyyMMdd>.log`
+  (daily, 30 files kept; gitignored). Levels: `Serilog:MinimumLevel`; file: `ErrorLog:Path`, `ErrorLog:RetainedFileCountLimit`.
+- Unhandled exceptions: `Services/GlobalExceptionHandler.cs` logs them with method, path, user and trace id, and returns
+  500 problem+json with only the `traceId` (search the log for it). Log your own errors with `ILogger<T>.LogError(ex, ...)`.
+- Angular: `core/errors/global-error-handler.ts` (the app's `ErrorHandler`) keeps the console output and sends the error to
+  `POST /api/client-errors`, logged as `ClientErrorsController` "Client error at <route> by <userId>". Signed-in users only
+  (errors before login stay in the console); failed API calls are not sent; the same error once per 10 s, 20 per page load.
+- Tests write the log to a temp folder per `CmsApiFactory` (`ErrorLogDirectory`), never to `src/CMS.API/logs`.
+
 ## Package pins
 
 - `Microsoft.Data.SqlClient`: keep on 6.1.x (do not upgrade). 8.0.0 threw `PlatformNotSupportedException`
