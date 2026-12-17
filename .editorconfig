@@ -1,0 +1,29 @@
+# Editor settings for the whole repo; src/CMS.NG/.editorconfig adds the Angular ones.
+# Line endings match .gitattributes (CRLF in the working copy).
+root = true
+
+[*]
+charset = utf-8
+end_of_line = crlf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.{json,yml,yaml,http,csproj,props,targets}]
+indent_size = 2
+
+# Visual Studio writes these with a BOM.
+[*.{sln,csproj}]
+charset = utf-8-bom
+
+[*.sln]
+indent_style = tab
+
+# sqlcmd needs the BOM to read the scripts as UTF-8 (see docs/setup-notes.md).
+[*.sql]
+charset = utf-8-bom
+indent_style = tab
+
+[*.md]
+trim_trailing_whitespace = false
