@@ -29,6 +29,7 @@ cd src/CMS.NG; npx ng test --watch=false --browsers=ChromeHeadless
 - Feature work (CRUD, list/detail/form, sidebar, lookups): `docs/feature-conventions.md`
 - Writing a feature spec: `spec/feature-spec.template.md`
 - Setup, ports, connection string, package pins, env issues: `docs/setup-notes.md`
+- Runtime errors from the user's running API or browser: `src/CMS.API/logs/cms-<yyyyMMdd>.log`
 
 ## Agent skills
 
