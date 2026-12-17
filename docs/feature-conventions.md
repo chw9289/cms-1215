@@ -48,7 +48,26 @@ Where this file and that one differ, this file reflects the actual code.
 
 ## Auth
 
-- API: every endpoint requires a JWT (fallback policy); only `POST /api/auth/login` is `[AllowAnonymous]` (on the action, not the controller). The current user comes from the `userId` claim (`AccessTokenService.UserIdClaim`), never from the body — see `PUT /api/auth/profile`. Self-service errors the client must not treat as an expired session (e.g. a wrong current password in `POST /api/auth/change-password`) are 400, never 401 — any 401 signs the Angular app out. Password complexity lives in `PasswordPolicy` (API) and `isPasswordComplex` (Angular); keep them in step. Signing key: SysConfig `appConfig.symmetricSecurityKey` (>= 32 chars), read per request. Every request also re-reads the user (`JwtBearerSetup.RefreshFromDatabaseAsync`): deleted / inactive → 401, a token issued before the last password change or reset (its `pwdStamp` claim ≠ PasswordUpdatedTime) → 401, and role claims are the user's current roles, so role changes apply at once. Change-password therefore returns a new `LoginResponse` for the current tab. An Admin cannot reset their own password (400; the form hides the button): they use 變更密碼. At least one active user must keep the `Admin` role: user / role writes check it inside the transaction under an app lock (`AdminGuard`; a lock not granted is 409 「系統忙碌」, never an unguarded write), 409 otherwise; the Admin role cannot be deleted.
+- API endpoints:
+  - Every endpoint requires a JWT (fallback policy); only `POST /api/auth/login` is `[AllowAnonymous]` (on the
+    action, not the controller).
+  - The current user comes from the `userId` claim (`AccessTokenService.UserIdClaim`), never from the body — see
+    `PUT /api/auth/profile`.
+  - Self-service errors the client must not treat as an expired session (e.g. a wrong current password in
+    `POST /api/auth/change-password`) are 400, never 401 — any 401 signs the Angular app out.
+- API tokens:
+  - Signing key: SysConfig `appConfig.symmetricSecurityKey` (>= 32 chars), read per request.
+  - Every request also re-reads the user (`JwtBearerSetup.RefreshFromDatabaseAsync`): deleted / inactive → 401, a
+    token issued before the last password change or reset (its `pwdStamp` claim ≠ PasswordUpdatedTime) → 401, and
+    role claims are the user's current roles, so role changes apply at once.
+  - Change-password therefore returns a new `LoginResponse` for the current tab.
+- Passwords:
+  - Complexity lives in `PasswordPolicy` (API) and `isPasswordComplex` (Angular); keep them in step.
+  - An Admin cannot reset their own password (400; the form hides the button): they use 變更密碼.
+- Admin guard: at least one active user must keep the `Admin` role.
+  - User / role writes check it inside the transaction under an app lock (`AdminGuard`; a lock not granted is
+    409 「系統忙碌」, never an unguarded write), 409 otherwise.
+  - The Admin role cannot be deleted.
 - API tests: `CmsApiFactory` signs requests in as Admin via `TestAuthHandler`; to call as other roles use `new CmsApiFactory { UseRealJwt = true }` with `factory.CreateClientAsAsync(userId, roles…)` (`Infrastructure/RealJwt.cs`).
 - Angular: new routes go inside `protectedRoutes` in `app.routes.ts` (guarded by `authGuard` + `menuGuard`); `authInterceptor` adds the bearer token to `environment.apiUrl` calls, so services need nothing extra.
 - Angular session: the login profile lives in sessionStorage (per tab); logout and any 401 clear all of sessionStorage. The token's roles are only the starting point: `GET /api/menu-groups/mine` returns `{ roles, groups }` and `MenuService` passes the roles to `auth.updateRoles()`, so `hasRole()` and `menuGuard` (which waits for the menu) follow role changes without a new sign-in.
