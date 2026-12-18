@@ -266,6 +266,15 @@ The route `/token-dashboard` is lazy-loaded and guarded by `menuGuard`.
   - Severity is shown by an icon and text, not colour alone.
   - The focus ring is 2px `#0072B2`.
 
+### Decisions taken while building the API
+
+- When the whole range is in the future, `effectiveTo` is `from`, so the period always has at least one day.
+- Series are sparse: a key has no point on a day it has no usage. The page fills those days with 0 when it stacks the bars.
+- Rates, shares and ratios are rounded to 4 decimals and amounts to 6, as stored costs are.
+- When the spike baseline is the $1 floor (median below $1), the message reads 「是基準 $1.00 的 X 倍」 instead of 「是前 28 天中位數的 X 倍」.
+- Messages name models in full (`claude-opus-5-5`), not as the short names used in the examples above.
+- Only `spike` insights carry a `link`; the other four rules return `link: null`.
+
 ## Testing Decisions
 
 Tests check behaviour through public interfaces: HTTP endpoints, the calculator's and rules' inputs and outputs, service requests and component output. They don't test the canvas's hit detection.
