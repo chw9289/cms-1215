@@ -20,6 +20,13 @@
   display: block;
 }
 
+/* Let the title and the date line wrap instead of squeezing each other on narrow screens. */
+.page-header .title { flex-wrap: wrap; row-gap: 0.25rem; }
+:host ::ng-deep .p-selectbutton { flex-wrap: wrap; }
+:host ::ng-deep .p-selectbutton .p-togglebutton { white-space: nowrap; }
+/* Grid items default to min-width: auto, so a canvas or table would widen its column past the page. */
+.kpi-band > *, .main-row > *, .breakdown-row > * { min-width: 0; }
+
 h2 { font-size: 1rem; font-weight: 600; margin: 0 0 0.75rem; }
 h2 .muted { font-weight: 400; font-size: 0.85rem; }
 h2.pad { padding: 1rem 1rem 0; }
@@ -85,14 +92,17 @@ a:focus-visible, button:focus-visible, .cell:focus-visible { outline: 2px solid 
 .footnote { font-size: 0.8rem; color: var(--muted-text); margin: 0.5rem 0 1rem; }
 
 @media (max-width: 1199px) {
-  .kpi-band { grid-template-columns: 1fr 1fr; }
-  .kpi.hero { grid-column: 1 / -1; }
-  .kpi + .kpi { border-left: 0; border-top: 1px solid var(--divider); }
+  /* The main figure on its own row, the other three side by side under it. */
+  .kpi-band { grid-template-columns: repeat(3, 1fr); }
+  .kpi.hero { grid-column: 1 / -1; border-bottom: 1px solid var(--divider); }
+  .kpi.hero + .kpi { border-left: 0; }
   .main-row { grid-template-columns: 1fr; }
   .breakdown-row, .breakdown-row.with-users { grid-template-columns: 1fr 1fr; }
 }
 
 @media (max-width: 767px) {
   .kpi-band, .breakdown-row, .breakdown-row.with-users { grid-template-columns: 1fr; }
+  .kpi + .kpi { border-left: 0; border-top: 1px solid var(--divider); }
+  .kpi.hero { border-bottom: 0; }
   .filter-actions { margin-left: 0; }
 }
