@@ -12,6 +12,8 @@ const { run } = require('./upload');
 const FIXTURES = path.join(__dirname, 'fixtures', 'project-a');
 const SESS1 = path.join(FIXTURES, 'sess-1.jsonl');
 const EMPTY = path.join(FIXTURES, 'empty-session.jsonl');
+// The fixtures are dated 2026-12-16/17: pin today so they stay inside the API's 90-day window whenever tests run.
+const TODAY = '2026-12-18';
 const KEY = 'cms_test-key';
 
 /** Local stub API. `respond(req)` returns { status, body }. */
@@ -36,8 +38,10 @@ async function stubServer(t, respond) {
 function tempHome(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tr-home-'));
   process.env.TOKEN_REPORT_HOME = dir;
+  process.env.TOKEN_REPORT_TODAY = TODAY;
   t.after(() => {
     delete process.env.TOKEN_REPORT_HOME;
+    delete process.env.TOKEN_REPORT_TODAY;
     fs.rmSync(dir, { recursive: true, force: true });
   });
   return dir;
@@ -172,7 +176,7 @@ function runHook(env, stdin) {
 }
 
 function baseEnv(home) {
-  const env = { ...process.env, TOKEN_REPORT_HOME: home };
+  const env = { ...process.env, TOKEN_REPORT_HOME: home, TOKEN_REPORT_TODAY: TODAY };
   delete env.CMS_API_URL;
   delete env.CMS_API_KEY;
   return env;
@@ -214,4 +218,18 @@ test('hook: exits 0 at once and the detached upload reaches the API', async (t) 
   assert.equal(api.requests.length, 1);
   assert.equal(api.requests[0].url, '/api/token-usage-reports/sess-1');
   assert.equal(api.requests[0].headers['x-api-key'], KEY);
+});
+
+test('a session the API would refuse as a whole is trimmed, sent, and the trim logged', async (t) => {
+  const home = tempHome(t);
+  process.env.TOKEN_REPORT_TODAY = '2027-03-17'; // 2026-12-16 is now 91 days old, 2026-12-17 is 90
+  const api = await stubServer(t, () => ({ status: 204 }));
+  const results = await run({ apiUrl: api.url, apiKey: KEY, sessionId: 'sess-1', transcriptPath: SESS1, cwd: 'C:/no/such/project-a' });
+
+  assert.equal(results[0].outcome, 'sent');
+  const sent = JSON.parse(api.requests[0].body).usage;
+  assert.ok(sent.length > 0);
+  assert.ok(sent.every((b) => b.usageDate === '2026-12-17'));
+  const log = fs.readFileSync(path.join(home, 'errors.log'), 'utf8');
+  assert.match(log, /\tsess-1\ttrimmed\t\d+ of \d+ usage entries left out/);
 });
