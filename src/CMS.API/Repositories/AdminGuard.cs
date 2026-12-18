@@ -5,7 +5,8 @@ using Dapper;
 namespace CMS.API.Repositories;
 
 /// <summary>Result of a user / role write that could take the Admin role away from its last active user.</summary>
-public enum GuardedWrite { Done, NotFound, LastAdmin, Busy }
+/// <summary>InUse: a delete refused because other rows still reference the user (API keys, token usage).</summary>
+public enum GuardedWrite { Done, NotFound, LastAdmin, Busy, InUse }
 
 /// <summary>
 /// Keeps at least one active user in the Admin role. Every write that can change who is an active Admin runs

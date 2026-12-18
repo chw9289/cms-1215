@@ -149,6 +149,7 @@ public static class TokenUsageMessages
     public const string AgentTypeTooLong = "代理類型不可超過 100 個字。";
     public const string NegativeTokens = "Token 數不可小於 0。";
     public const string AllZero = "五種 Token 數不可全為 0。";
+    public const string TooManyTokens = "每種 Token 數不可超過 10,000,000,000。";
     public const string SessionOwnedByOther = "此工作階段已由其他使用者回報。";
     public const string FromRequired = "請提供起始日期。";
     public const string ToRequired = "請提供結束日期。";

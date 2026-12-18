@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using CMS.API.Controllers;
 using CMS.API.Models;
 using CMS.API.Services;
 using CMS.API.Tests.Infrastructure;
@@ -399,6 +400,51 @@ public class TokenUsageReportsControllerTests : IAsyncLifetime
     {
         var errors = await ErrorsAsync(await PutAsync(Report(Entry(read: -1))));
         Assert.Equal([TokenUsageMessages.NegativeTokens], errors["usage[0].tokens"]);
+    }
+
+    [Fact]
+    public async Task Put_TokensAtTheMaximumAreAccepted()
+    {
+        var max = TokenUsageReportsController.MaxTokens;
+        var res = await PutAsync(Report(Entry(input: max, write5m: max, write1h: max, read: max, output: max)));
+        Assert.Equal(HttpStatusCode.NoContent, res.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("input")]
+    [InlineData("write5m")]
+    [InlineData("write1h")]
+    [InlineData("read")]
+    [InlineData("output")]
+    public async Task Put_AnyTokenCountOverTheMaximum_Returns400AndStoresNothing(string field)
+    {
+        var over = TokenUsageReportsController.MaxTokens + 1;
+        var entry = field switch
+        {
+            "input" => Entry(input: over),
+            "write5m" => Entry(write5m: over),
+            "write1h" => Entry(write1h: over),
+            "read" => Entry(read: over),
+            _ => Entry(output: over),
+        };
+
+        var errors = await ErrorsAsync(await PutAsync(Report(entry)));
+
+        Assert.Equal([TokenUsageMessages.TooManyTokens], errors["usage[0].tokens"]);
+        Assert.Empty(_factory.TokenUsage.Stored);
+    }
+
+    /// <summary>The bug the maximum closes: two huge entries used to be stored, and every later Token usage query
+    /// covering them overflowed while adding them up (500 for Admins until the rows were removed).</summary>
+    [Fact]
+    public async Task Put_HugeCountsAreRefused_SoTheTokenUsagePageKeepsWorking()
+    {
+        var huge = 4_900_000_000_000_000_000L;
+        var res = await PutAsync(Report(Entry(Today, read: huge), Entry(Today.AddDays(-1), read: huge)));
+        Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
+
+        var page = await _client.GetAsync($"/api/token-usages?from={Today.AddDays(-7):yyyy-MM-dd}&to={Today:yyyy-MM-dd}");
+        Assert.Equal(HttpStatusCode.OK, page.StatusCode);
     }
 
     [Fact]

@@ -74,6 +74,7 @@ public class AppUsersController(IAppUserRepository repo, IAppRoleRepository role
         GuardedWrite.Done => NoContent(),
         GuardedWrite.LastAdmin => Conflict(new { message = AppUserMessages.LastAdmin }),
         GuardedWrite.Busy => Conflict(new { message = AppUserMessages.Busy }),
+        GuardedWrite.InUse => Conflict(new { message = AppUserMessages.UserInUse }),
         _ => NotFound(),
     };
 

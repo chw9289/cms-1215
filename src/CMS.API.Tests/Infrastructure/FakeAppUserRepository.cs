@@ -180,6 +180,10 @@ public class FakeAppUserRepository : IAppUserRepository
         }
     }
 
+    /// <summary>Whether other rows still reference a UserId; the factory wires it to the API key and token usage fakes
+    /// (FK_AppUserApiKey_AppUser and FK_TokenUsage_AppUser do not cascade, so the SQL delete fails with 547).</summary>
+    public Func<string, bool> IsReferenced { get; set; } = _ => false;
+
     public Task<GuardedWrite> DeleteAsync(int pkid)
     {
         lock (_lock)
@@ -187,6 +191,7 @@ public class FakeAppUserRepository : IAppUserRepository
             if (BusyOnNextWrite) { BusyOnNextWrite = false; return Task.FromResult(GuardedWrite.Busy); }
             var u = _rows.FirstOrDefault(r => r.User.Pkid == pkid)?.User;
             if (u is null) return Task.FromResult(GuardedWrite.NotFound);
+            if (IsReferenced(u.UserId)) return Task.FromResult(GuardedWrite.InUse);
             if (ActiveAdmins() > 0 && ActiveAdmins(u.UserId) == 0) return Task.FromResult(GuardedWrite.LastAdmin);
             _rows.RemoveAll(r => r.User.Pkid == pkid);
             return Task.FromResult(GuardedWrite.Done);
