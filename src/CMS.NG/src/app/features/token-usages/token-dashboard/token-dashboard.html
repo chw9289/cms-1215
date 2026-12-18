@@ -125,9 +125,9 @@
             <p-table [value]="seriesTable()" [scrollable]="true" scrollHeight="20rem" size="small" data-testid="series-table">
               <ng-template #header>
                 <tr>
-                  <th>日期</th>
-                  @for (key of seriesKeys(); track key) { <th class="col-num">{{ keyLabel(key) }}</th> }
-                  <th></th>
+                  <th scope="col">日期</th>
+                  @for (key of seriesKeys(); track key) { <th scope="col" class="col-num">{{ keyLabel(key) }}</th> }
+                  <th scope="col" class="nowrap">明細</th>
                 </tr>
               </ng-template>
               <ng-template #body let-row>
@@ -180,7 +180,7 @@
           <h2 class="pad">依專案</h2>
           <p-table [value]="d.breakdowns.byProject" size="small" [scrollable]="true" scrollHeight="16rem" data-testid="projects">
             <ng-template #header>
-              <tr><th>專案</th><th class="col-num">花費</th><th class="col-num">Token</th><th class="col-num">佔比</th></tr>
+              <tr><th scope="col">專案</th><th scope="col" class="col-num">花費</th><th scope="col" class="col-num">Token</th><th scope="col" class="col-num">佔比</th></tr>
             </ng-template>
             <ng-template #body let-p>
               <tr>
@@ -195,7 +195,7 @@
             <h2 class="pad">人員排行</h2>
             <p-table [value]="users" size="small" [scrollable]="true" scrollHeight="16rem">
               <ng-template #header>
-                <tr><th>使用者</th><th class="col-num">花費</th><th class="col-num">佔比</th><th class="col-num">命中率</th></tr>
+                <tr><th scope="col">使用者</th><th scope="col" class="col-num">花費</th><th scope="col" class="col-num">佔比</th><th scope="col" class="col-num">命中率</th></tr>
               </ng-template>
               <ng-template #body let-u>
                 <tr>

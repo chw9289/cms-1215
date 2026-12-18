@@ -444,6 +444,18 @@ describe('TokenDashboard', () => {
     expect(testId('series-table')!.textContent).toContain('$4.20');
   });
 
+  it('marks every table header cell as a column header, and labels the link column 明細', async () => {
+    await open();
+    testId('table-toggle')!.click();
+    harness.detectChanges();
+
+    const headers = Array.from(el.querySelectorAll('th'));
+    expect(headers.length).toBeGreaterThan(0);
+    expect(headers.filter((th) => th.getAttribute('scope') !== 'col').map((th) => th.textContent?.trim())).toEqual([]);
+    const seriesHeaders = testId('series-table')!.querySelectorAll('th');
+    expect(seriesHeaders[seriesHeaders.length - 1].textContent?.trim()).toBe('明細');
+  });
+
   // ---- heatmap ----
 
   it('draws 365 days with labels, the tab stop on today, and moves by keyboard', async () => {
