@@ -101,6 +101,27 @@ public class FakeAppUserRepository : IAppUserRepository
     /// <summary>Simulates a concurrent create: the next CreateAsync throws like a unique-key violation.</summary>
     public bool ThrowDuplicateOnNextCreate { get; set; }
 
+    /// <summary>Simulates another Admin acting after the controller's checks: runs once, at the start of the next
+    /// create or update (e.g. deleting a role the request names).</summary>
+    public Action? BeforeNextWrite { get; set; }
+
+    /// <summary>Whether a RoleId exists; the factory wires it to the role fake (FK_AppUserRole_AppRole).</summary>
+    public Func<string, bool> RoleExists { get; set; } = _ => true;
+
+    private void RunBeforeNextWrite()
+    {
+        var action = BeforeNextWrite;
+        BeforeNextWrite = null;
+        action?.Invoke();
+    }
+
+    /// <summary>Like SqlErrors.TranslateAsync on the AppUserRole insert failing with 547.</summary>
+    private void RequireRolesExist(IEnumerable<string> roleIds)
+    {
+        if (roleIds.Any(r => !RoleExists(r)))
+            throw new ReferenceMissingException(new InvalidOperationException("simulated 547"));
+    }
+
     public Task<int> CreateAsync(AppUserRequest req, string passwordHash)
     {
         if (ThrowDuplicateOnNextCreate)
@@ -108,6 +129,8 @@ public class FakeAppUserRepository : IAppUserRepository
             ThrowDuplicateOnNextCreate = false;
             throw new DuplicateKeyException(new InvalidOperationException("simulated 2627"));
         }
+        RunBeforeNextWrite();
+        RequireRolesExist(DistinctRoles(req.RoleIds));
         lock (_lock)
         {
             var user = new AppUser
@@ -125,6 +148,8 @@ public class FakeAppUserRepository : IAppUserRepository
 
     public Task<GuardedWrite> UpdateAsync(AppUserRequest req)
     {
+        RunBeforeNextWrite();
+        RequireRolesExist(DistinctRoles(req.RoleIds));  // outside _lock: the role fake calls back into this one
         lock (_lock)
         {
             if (BusyOnNextWrite) { BusyOnNextWrite = false; return Task.FromResult(GuardedWrite.Busy); }
@@ -147,6 +172,13 @@ public class FakeAppUserRepository : IAppUserRepository
     private int ActiveAdmins(string? exceptUserId = null)
         => _rows.Count(r => r.User.IsActive && IsAdmin(r.User.RoleIds)
             && !string.Equals(r.User.UserId, exceptUserId, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Whether a user with this UserId exists (case-insensitive, like the default collation).</summary>
+    public bool UserExists(string userId)
+    {
+        lock (_lock)
+            return _rows.Any(r => string.Equals(r.User.UserId, userId, StringComparison.OrdinalIgnoreCase));
+    }
 
     /// <summary>Whether the user exists and is active (case-insensitive), for the role fake's Admin guard.</summary>
     public bool IsActiveUser(string userId)

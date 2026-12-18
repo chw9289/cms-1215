@@ -40,6 +40,8 @@ public class CmsApiFactory : WebApplicationFactory<Program>
         Courses = new FakeCourseRepository(Partners, CourseGroups, PublishStatuses);
         AppRoles.RoleDeleted = Menu.RemoveRole; // FK_AppRoleMenuItem_AppRole ON DELETE CASCADE
         AppRoles.IsActiveUser = AppUsers.IsActiveUser;  // Admin guard: the role's users must include an active one
+        AppRoles.UserExists = AppUsers.UserExists;      // FK_AppUserRole_AppUser
+        AppUsers.RoleExists = AppRoles.RoleExists;      // FK_AppUserRole_AppRole
         // FK_AppUserApiKey_AppUser / FK_TokenUsage_AppUser (no cascade): a user with keys (revoked ones too) or usage stays.
         AppUsers.IsReferenced = userId =>
             ApiKeys.Rows.Any(k => string.Equals(k.UserId, userId, StringComparison.OrdinalIgnoreCase))

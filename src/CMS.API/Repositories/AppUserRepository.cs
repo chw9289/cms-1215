@@ -215,7 +215,10 @@ public class AppUserRepository(IDbConnectionFactory db) : IAppUserRepository
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Select(roleId => new { UserId = userId, RoleId = roleId })
             .ToList();
+        // A role deleted since the controller checked the ids fails FK_AppUserRole_AppRole: ReferenceMissingException,
+        // and disposing the caller's transaction rolls the whole write back.
         if (rows.Count > 0)
-            await conn.ExecuteAsync("INSERT INTO AppUserRole (UserId, RoleId) VALUES (@UserId, @RoleId)", rows, tx);
+            await SqlErrors.TranslateAsync(() =>
+                conn.ExecuteAsync("INSERT INTO AppUserRole (UserId, RoleId) VALUES (@UserId, @RoleId)", rows, tx));
     }
 }
