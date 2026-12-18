@@ -1,14 +1,35 @@
 @if (auth.user(); as user) {
-<div class="layout" [class.collapsed]="collapsed()">
-  <aside class="sidebar">
+<div class="layout" [class.collapsed]="iconsOnly()" [class.narrow]="narrow()" [class.drawer-open]="drawerOpen()">
+  @if (narrow()) {
+    <!-- Phone-narrow: a top bar opens the sidebar as a drawer over the page. -->
+    <header class="topbar">
+      <button #menuButton type="button" class="icon-btn menu-btn" data-testid="menu-btn" (click)="openDrawer()"
+              aria-label="開啟選單" aria-controls="sidebar" [attr.aria-expanded]="drawerOpen()">
+        <i class="pi pi-bars"></i>
+      </button>
+      <span class="brand-name">CMS</span>
+    </header>
+    @if (drawerOpen()) {
+      <div class="backdrop" data-testid="drawer-backdrop" (click)="closeDrawer(true)" aria-hidden="true"></div>
+    }
+  }
+  <aside id="sidebar" class="sidebar" [attr.inert]="narrow() && !drawerOpen() ? '' : null"
+         [attr.role]="narrow() ? 'dialog' : null" [attr.aria-modal]="narrow() && drawerOpen() ? 'true' : null"
+         [attr.aria-label]="narrow() ? '選單' : null">
     <div class="brand">
-      @if (!collapsed()) {
+      @if (!iconsOnly()) {
         <span class="brand-name">CMS</span>
       }
-      <button type="button" class="icon-btn" (click)="toggleSidebar()"
-              [attr.aria-label]="collapsed() ? '展開選單' : '收合選單'">
-        <i class="pi" [class.pi-chevron-left]="!collapsed()" [class.pi-chevron-right]="collapsed()"></i>
-      </button>
+      @if (narrow()) {
+        <button #closeButton type="button" class="icon-btn" data-testid="drawer-close" (click)="closeDrawer(true)" aria-label="關閉選單">
+          <i class="pi pi-times"></i>
+        </button>
+      } @else {
+        <button type="button" class="icon-btn" data-testid="collapse-btn" (click)="toggleSidebar()"
+                [attr.aria-label]="collapsed() ? '展開選單' : '收合選單'">
+          <i class="pi" [class.pi-chevron-left]="!collapsed()" [class.pi-chevron-right]="collapsed()"></i>
+        </button>
+      }
     </div>
 
     <nav class="nav">
@@ -16,12 +37,12 @@
         <button type="button" class="nav-group" (click)="toggleGroup(group)"
                 [attr.aria-expanded]="isExpanded(group)" [title]="menuLabel(group)">
           <i [class]="group.icon ?? ''"></i>
-          @if (!collapsed()) {
+          @if (!iconsOnly()) {
             <span class="nav-label">{{ menuLabel(group) }}</span>
             <i class="pi chevron" [class.pi-chevron-down]="isExpanded(group)" [class.pi-chevron-right]="!isExpanded(group)"></i>
           }
         </button>
-        @if (isExpanded(group) && !collapsed()) {
+        @if (isExpanded(group) && !iconsOnly()) {
           <ul class="nav-items">
             @for (item of group.items; track item.pkid) {
               <li>
@@ -40,7 +61,7 @@
       <a routerLink="/profile" routerLinkActive="active" class="user-info" data-testid="my-profile-link"
          title="個人資料 My Profile" aria-label="個人資料 My Profile">
         <i class="pi pi-user"></i>
-        @if (!collapsed()) {
+        @if (!iconsOnly()) {
           <div data-testid="current-user">
             <div class="user-name">{{ user.userName }}</div>
             <div class="user-id">{{ user.userId }}</div>
