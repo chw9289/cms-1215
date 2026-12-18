@@ -19,6 +19,8 @@ public class TokenUsageReportsControllerTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
+        // The API's today is the tests' Today, even when a run crosses Taipei midnight (the date-window tests need it).
+        _factory.Clock.SetTaipeiNow(Today);
         await AddUserAsync("dev1", active: true);
         await AddUserAsync("dev2", active: true);
         _key = await NewKeyAsync("dev1");
@@ -400,6 +402,14 @@ public class TokenUsageReportsControllerTests : IAsyncLifetime
     {
         var errors = await ErrorsAsync(await PutAsync(Report(Entry(read: -1))));
         Assert.Equal([TokenUsageMessages.NegativeTokens], errors["usage[0].tokens"]);
+    }
+
+    [Fact]
+    public async Task Put_NullEntry_Returns400AndStoresNothing()
+    {
+        var errors = await ErrorsAsync(await PutAsync(Report(Entry(), null!)));
+        Assert.Equal([TokenUsageMessages.UsageEntryRequired], errors["usage[1]"]);
+        Assert.Empty(_factory.TokenUsage.Stored);
     }
 
     [Fact]

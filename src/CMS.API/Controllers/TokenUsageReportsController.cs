@@ -48,6 +48,11 @@ public partial class TokenUsageReportsController(ITokenUsageRepository repo, IAp
             ModelState.AddModelError("usage", TokenUsageMessages.UsageRequired);
         else if (usage.Count > MaxEntries)
             ModelState.AddModelError("usage", TokenUsageMessages.UsageTooMany);
+        else
+        {
+            for (var i = 0; i < usage.Count; i++)
+                if (usage[i] is null) ModelState.AddModelError($"usage[{i}]", TokenUsageMessages.UsageEntryRequired);
+        }
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
 
         var today = TokenCost.TaipeiToday(clock);
