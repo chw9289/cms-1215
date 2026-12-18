@@ -269,13 +269,19 @@ describe('TokenUsageList', () => {
       }
     });
 
+    // The usual width depends on the font (Windows and Linux differ), so compare widths instead of fixing a number.
     it('keeps 起 ～ 迄 on one row at their usual width on a wide page', async () => {
       await createAt(1100);
 
       const from = box('#f-from');
       const to = box('#f-to');
       expect(Math.round(to.top)).toBe(Math.round(from.top));
-      expect(to.width).toBeGreaterThanOrEqual(180);
+
+      el.style.width = '4000px';
+      expect(box('#f-to').width).withContext('not stretched by more room').toBeCloseTo(to.width, 0);
+
+      el.style.width = '330px';
+      expect(to.width).withContext('wider than when shrunk on a phone').toBeGreaterThan(box('#f-to').width);
     });
   });
 });
