@@ -1,6 +1,7 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, ParamMap, Params, Router, RouterLink } from '@angular/router';
 import { catchError, of, Subscription } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -11,12 +12,14 @@ import { TableModule } from 'primeng/table';
 import { TooltipModule } from 'primeng/tooltip';
 import { ADMIN_ROLE, AuthService } from '@core/services/auth.service';
 import { AgentTypeLookup, AppUserLookup, LookupService, ModelLookup } from '@core/services/lookup.service';
-import { parseIsoDate, toIsoDate } from '@core/utils/date.util';
+import { MenuService } from '@core/services/menu.service';
+import { parseIsoDate, parseIsoDateExact, toIsoDate } from '@core/utils/date.util';
 import { sessionState } from '@core/utils/session-state';
 import { agentTypeLabel, TokenUsageDaily, TokenUsageQuery, TokenUsageTotals } from '../token-usage.model';
 import { TokenUsageService } from '../token-usage.service';
 
 export const FILTERS_KEY = 'token-usage-list-filters';
+const DASHBOARD_PATH = '/token-dashboard';
 
 interface FilterModel {
   from: Date | null;
@@ -51,7 +54,7 @@ export function inputBreakdown(r: Pick<TokenUsageDaily, 'inputTokens' | 'cacheWr
 @Component({
   selector: 'app-token-usage-list',
   imports: [
-    DecimalPipe, FormsModule, ButtonModule, CheckboxModule, DatePickerModule, InputTextModule, SelectModule, TableModule,
+    DecimalPipe, FormsModule, RouterLink, ButtonModule, CheckboxModule, DatePickerModule, InputTextModule, SelectModule, TableModule,
     TooltipModule,
   ],
   templateUrl: './token-usage-list.html',
@@ -61,6 +64,9 @@ export class TokenUsageList implements OnInit {
   private readonly service = inject(TokenUsageService);
   private readonly lookups = inject(LookupService);
   private readonly auth = inject(AuthService);
+  private readonly menu = inject(MenuService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   protected readonly isAdmin = this.auth.hasRole(ADMIN_ROLE);
   protected readonly rows = signal<TokenUsageDaily[]>([]);
@@ -84,8 +90,27 @@ export class TokenUsageList implements OnInit {
   /** Shown above the table: why 查詢 did nothing. */
   protected readonly rangeError = signal<string | null>(null);
 
+  /** The filters of the last search: 看圖表 → carries these to the dashboard. */
+  private readonly searched = signal<TokenUsageQuery | null>(null);
+
+  /** 看圖表 →: Token 使用量總覽 with the searched range and filters; null when the user may not open it. */
+  protected readonly chartLink = computed<Params | null>(() => {
+    const q = this.searched();
+    if (!q || !this.menu.canOpen(DASHBOARD_PATH)) return null;
+    const params: Params = { from: q.from, to: q.to };
+    if (q.project) params['project'] = q.project;
+    if (q.model) params['model'] = q.model;
+    if (this.isAdmin && q.userId) params['userId'] = q.userId;
+    return params;
+  });
+  protected readonly dashboardPath = DASHBOARD_PATH;
+
   ngOnInit(): void {
-    this.filters = fromQuery(sessionState.get<TokenUsageQuery>(FILTERS_KEY));
+    // A link from the dashboard (or elsewhere) brings its filters once: they replace the saved ones, and the URL is
+    // cleared so a reload or a later visit goes back to the saved filters.
+    const params = this.route.snapshot.queryParamMap;
+    this.filters = fromUrl(params) ?? fromQuery(sessionState.get<TokenUsageQuery>(FILTERS_KEY));
+    if (params.keys.length) void this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
     this.lookups.models().pipe(catchError(() => of([] as ModelLookup[]))).subscribe((m) => this.models.set(m));
     this.lookups.agentTypes().pipe(catchError(() => of([] as AgentTypeLookup[]))).subscribe((a) => this.agentTypes.set(a));
     if (this.isAdmin)
@@ -114,6 +139,7 @@ export class TokenUsageList implements OnInit {
 
     const query = toQuery(this.filters);
     sessionState.set(FILTERS_KEY, query);
+    this.searched.set(query);
     this.loading.set(true);
     this.pending?.unsubscribe(); // a slower answer to an older search must not replace this one
     this.pending = this.service.query(query).subscribe({
@@ -152,5 +178,20 @@ function fromQuery(q: TokenUsageQuery | null): FilterModel {
     // Filters saved before #28 have neither.
     agentType: q.agentType ?? null,
     groupByAgent: q.groupByAgent === true,
+  };
+}
+
+/**
+ * Filters from the URL when it has both from and to as real dates; every field the URL leaves out takes its default.
+ * Null otherwise (the saved filters apply).
+ */
+function fromUrl(params: ParamMap): FilterModel | null {
+  const from = parseIsoDateExact(params.get('from'));
+  const to = parseIsoDateExact(params.get('to'));
+  if (!from || !to) return null;
+  const text = (name: string) => params.get(name)?.trim() || null;
+  return {
+    from, to, userId: text('userId'), project: text('project'), model: text('model'), agentType: text('agentType'),
+    groupByAgent: params.get('groupByAgent') === 'true',
   };
 }

@@ -44,3 +44,13 @@ _Avoid_: token (that is the JWT, or the unit of model usage), access key, passwo
 **List-price estimate** (牌價估算) — The cost of a Session report computed from `ModelPrice`, Anthropic's published
 per-token prices. Not what is billed: it ignores discounts, subscription plans and some price modifiers.
 _Avoid_: cost (alone), bill, spend.
+
+**Cache net savings** (Cache 淨節省) — What a period would have cost with every cached token priced as plain input,
+minus its List-price estimate. It already subtracts the premium paid for cache writes, so it can be negative. A model
+without a price counts a saving of 0.
+_Avoid_: cache savings (alone), cache discount.
+
+**Insight** (洞察) — A one-line finding on Token 使用量總覽 produced by a fixed rule over the usage figures (a spike,
+the month-end forecast, an agent type costing more than its share of tokens, a cache hit rate change, one dominant
+model). Not written by a model.
+_Avoid_: alert, AI summary.

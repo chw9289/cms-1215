@@ -203,6 +203,13 @@ const protectedRoutes: Routes = [
       import('@features/menu-authorizations/menu-authorization/menu-authorization').then((m) => m.MenuAuthorization),
   },
   {
+    // Token 使用量總覽: KPIs, charts and insights over the same usage as Token 使用量 (same own-data rule).
+    path: 'token-dashboard',
+    title: 'Token 使用量總覽 Token usage overview',
+    loadComponent: () =>
+      import('@features/token-usages/token-dashboard/token-dashboard').then((m) => m.TokenDashboard),
+  },
+  {
     // Token 使用量: read-only daily Claude Code usage (Admins see everyone; the API limits others to themselves).
     path: 'token-usages',
     title: 'Token 使用量 Token usage',

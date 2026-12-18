@@ -132,6 +132,21 @@ BEGIN
 END
 GO
 
+-- Token 使用量總覽 Token usage overview (dashboard over the same rows as Token 使用量), listed just before it.
+IF NOT EXISTS (SELECT 1 FROM [dbo].[MenuItem] WHERE Route = N'/token-dashboard')
+BEGIN
+	DECLARE @usageGroup int, @usageOrder int;
+	SELECT @usageGroup = MenuGroup_pkid, @usageOrder = DisplayOrder FROM [dbo].[MenuItem] WHERE Route = N'/token-usages';
+	IF @usageGroup IS NOT NULL
+	BEGIN
+		UPDATE [dbo].[MenuItem] SET DisplayOrder = DisplayOrder + 1
+		WHERE MenuGroup_pkid = @usageGroup AND DisplayOrder >= @usageOrder;
+		INSERT INTO [dbo].[MenuItem] (MenuGroup_pkid, LabelZh, LabelEn, Route, Icon, DisplayOrder)
+		VALUES (@usageGroup, N'Token 使用量總覽', N'Token usage overview', N'/token-dashboard', N'pi pi-chart-line', @usageOrder);
+	END
+END
+GO
+
 -- 我的 API 金鑰 My API keys (every signed-in user manages their own keys).
 IF NOT EXISTS (SELECT 1 FROM [dbo].[MenuItem] WHERE Route = N'/api-keys')
 BEGIN

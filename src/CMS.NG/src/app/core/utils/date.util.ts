@@ -19,6 +19,19 @@ export function parseIsoDate(s: string | null | undefined): Date | null {
   return isNaN(d.getTime()) ? null : d;
 }
 
+/** Like parseIsoDate, but only an exact 'yyyy-MM-dd' that is a real date ('2026-02-31' → null): for URL input. */
+export function parseIsoDateExact(s: string | null | undefined): Date | null {
+  if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
+  const d = parseIsoDate(s);
+  return d && toIsoDate(d) === s ? d : null;
+}
+
+/** Today in Taipei (UTC+8) as a local-midnight Date, whatever the browser's time zone. */
+export function taipeiToday(now: Date = new Date()): Date {
+  const t = new Date(now.getTime() + 8 * 3_600_000);
+  return new Date(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate());
+}
+
 /** Same calendar day `years` later; Feb 29 falls back to Feb 28 in a non-leap year. */
 export function addYears(d: Date, years: number): Date {
   const result = new Date(d.getFullYear() + years, d.getMonth(), d.getDate());

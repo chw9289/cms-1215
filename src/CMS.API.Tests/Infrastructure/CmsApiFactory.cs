@@ -29,6 +29,9 @@ public class CmsApiFactory : WebApplicationFactory<Program>
     public FakeApiKeyRepository ApiKeys { get; } = new();
     public FakeTokenUsageRepository TokenUsage { get; } = new();
 
+    /// <summary>The API's TimeProvider: real time unless a test pins it.</summary>
+    public TestClock Clock { get; } = new();
+
     /// <summary>Where this factory's error log goes (a fresh temp folder, deleted on dispose), never src/CMS.API/logs.</summary>
     public string ErrorLogDirectory { get; } = Path.Combine(Path.GetTempPath(), "cms-api-tests", Guid.NewGuid().ToString("N"));
 
@@ -67,6 +70,8 @@ public class CmsApiFactory : WebApplicationFactory<Program>
             services.AddSingleton<IApiKeyRepository>(ApiKeys);
             services.RemoveAll<ITokenUsageRepository>();
             services.AddSingleton<ITokenUsageRepository>(TokenUsage);
+            services.RemoveAll<TimeProvider>();
+            services.AddSingleton<TimeProvider>(Clock);
             services.RemoveAll<ILookupRepository>();
             services.AddSingleton<ILookupRepository>(
                 new FakeLookupRepository(AppRoles, PublishStatuses, Partners, CourseGroups, Courses));

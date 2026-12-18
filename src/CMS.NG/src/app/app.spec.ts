@@ -3,6 +3,7 @@ import { signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthService, AuthUser } from '@core/services/auth.service';
 import { MenuService, UserMenuGroup } from '@core/services/menu.service';
+import { NARROW_SCREEN } from '@core/services/narrow-screen';
 import { fakeAuthUser } from '@core/testing/auth-testing';
 import { provideTestingDefaults } from '@core/testing/test-providers';
 import { App } from './app';
@@ -36,17 +37,20 @@ describe('App', () => {
   let user: ReturnType<typeof signal<AuthUser | null>>;
   let groups: ReturnType<typeof signal<UserMenuGroup[]>>;
   let logout: jasmine.Spy;
+  let narrow: ReturnType<typeof signal<boolean>>;
 
   beforeEach(async () => {
     user = signal<AuthUser | null>(fakeAuthUser({ userId: 'helen', userName: 'Helen Lin', roles: ['Admin'] }));
     logout = jasmine.createSpy('logout').and.callFake(() => user.set(null));
     groups = signal<UserMenuGroup[]>(adminMenu);
+    narrow = signal(false);
     await TestBed.configureTestingModule({
       imports: [App],
       providers: [
         ...provideTestingDefaults(),
         { provide: AuthService, useValue: { user, logout } },
         { provide: MenuService, useValue: { groups } },
+        { provide: NARROW_SCREEN, useValue: narrow },
       ],
     }).compileComponents();
   });
@@ -198,5 +202,108 @@ describe('App', () => {
     adminGroup(el)!.click();
     fixture.detectChanges();
     expect(adminLink()).not.toBeNull();
+  });
+
+  describe('on a phone-narrow window (#34)', () => {
+    const q = (el: HTMLElement, id: string) => el.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+    const sidebar = (el: HTMLElement) => el.querySelector<HTMLElement>('.sidebar')!;
+
+    function renderNarrow() {
+      narrow.set(true);
+      const r = render();
+      document.body.appendChild(r.el); // focus needs the element in the document
+      return r;
+    }
+
+    afterEach(() => document.querySelectorAll('app-root, [ng-version]').forEach((e) => e.remove()));
+
+    it('keeps the side-by-side layout with no top bar on wider windows', () => {
+      const { el } = render();
+
+      expect(q(el, 'menu-btn')).toBeNull();
+      expect(sidebar(el).hasAttribute('inert')).toBeFalse();
+      expect(el.querySelector('.layout')!.classList).not.toContain('narrow');
+    });
+
+    it('hides the sidebar behind a menu button, out of the tab order', () => {
+      const { el } = renderNarrow();
+
+      expect(el.querySelector('.layout')!.classList).toContain('narrow');
+      expect(q(el, 'menu-btn')!.getAttribute('aria-expanded')).toBe('false');
+      expect(sidebar(el).hasAttribute('inert')).toBeTrue();
+      expect(q(el, 'drawer-backdrop')).toBeNull();
+    });
+
+    it('opens the drawer with full labels and moves focus into it', () => {
+      const { fixture, el } = renderNarrow();
+      expect(q(el, 'collapse-btn')).toBeNull();
+
+      q(el, 'menu-btn')!.click();
+      fixture.detectChanges(); // renders the open drawer; afterNextRender then moves focus
+
+      expect(q(el, 'menu-btn')!.getAttribute('aria-expanded')).toBe('true');
+      expect(sidebar(el).hasAttribute('inert')).toBeFalse();
+      expect(sidebar(el).getAttribute('aria-modal')).toBe('true');
+      expect(q(el, 'drawer-backdrop')).not.toBeNull();
+      expect(el.querySelector('.nav-group .nav-label')!.textContent).toContain('首頁 Home');
+      expect(document.activeElement).toBe(q(el, 'drawer-close'));
+    });
+
+    for (const [how, close] of [
+      ['the backdrop', (el: HTMLElement) => q(el, 'drawer-backdrop')!.click()],
+      ['the close button', (el: HTMLElement) => q(el, 'drawer-close')!.click()],
+      ['Esc', () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))],
+    ] as const) {
+      it(`closes with ${how} and returns focus to the menu button`, () => {
+        const { fixture, el } = renderNarrow();
+        q(el, 'menu-btn')!.click();
+        fixture.detectChanges();
+
+        close(el);
+        fixture.detectChanges();
+
+        expect(sidebar(el).hasAttribute('inert')).toBeTrue();
+        expect(q(el, 'drawer-backdrop')).toBeNull();
+        expect(document.activeElement).toBe(q(el, 'menu-btn'));
+      });
+    }
+
+    it('closes after navigating, e.g. picking a menu item', async () => {
+      const { fixture, el } = renderNarrow();
+      q(el, 'menu-btn')!.click();
+      fixture.detectChanges();
+
+      await TestBed.inject(Router).navigateByUrl('/');
+      fixture.detectChanges();
+
+      expect(sidebar(el).hasAttribute('inert')).toBeTrue();
+    });
+
+    it('shows full labels in the drawer even when the wide sidebar was collapsed to icons', () => {
+      const { fixture, el } = render();
+      q(el, 'collapse-btn')!.click();
+      fixture.detectChanges();
+      expect(el.querySelector('.nav-group .nav-label')).toBeNull();
+
+      narrow.set(true);
+      fixture.detectChanges();
+
+      expect(el.querySelector('.nav-group .nav-label')).not.toBeNull();
+      expect(el.querySelector('[data-testid="current-user"]')).not.toBeNull();
+    });
+
+    it('drops the drawer when the window widens', () => {
+      const { fixture, el } = renderNarrow();
+      q(el, 'menu-btn')!.click();
+      fixture.detectChanges();
+
+      narrow.set(false);
+      fixture.detectChanges();
+
+      expect(q(el, 'menu-btn')).toBeNull();
+      expect(q(el, 'drawer-backdrop')).toBeNull();
+      expect(el.querySelector('.layout')!.classList).not.toContain('drawer-open');
+      expect(sidebar(el).hasAttribute('inert')).toBeFalse();
+    });
   });
 });
