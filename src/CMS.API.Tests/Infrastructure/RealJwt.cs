@@ -21,12 +21,12 @@ public static class RealJwt
         EnsureRealJwt(factory);
         await factory.AppUsers.CreateAsync(
             new AppUserRequest { UserId = userId, UserName = userId, IsActive = true, RoleIds = [.. roles] },
-            DefaultPasswordHasher.ComputeHash(Password));
+            factory.Hasher.Hash(Password));
     }
 
     /// <summary>Gives an existing (e.g. seeded) user the password <see cref="Password"/>, so it can log in.</summary>
     public static void UseKnownPassword(this CmsApiFactory factory, string userId)
-        => factory.AppUsers.SetPasswordHash(userId, DefaultPasswordHasher.ComputeHash(Password));
+        => factory.AppUsers.SetPasswordHash(userId, factory.Hasher.Hash(Password));
 
     /// <summary>Logs in through the real endpoint and returns the access token; fails the test if login fails.</summary>
     public static async Task<string> LoginAsync(this HttpClient client, string userId, string password = Password)

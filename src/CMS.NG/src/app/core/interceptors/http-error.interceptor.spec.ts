@@ -73,4 +73,10 @@ describe('httpErrorInterceptor', () => {
     expect(describeError(new HttpErrorResponse({ status: 0 }))).toBe('無法連線至伺服器');
     expect(describeError(new HttpErrorResponse({ status: 404 }))).toBe('找不到資料');
   });
+
+  it('describeError() shows the API message of a 429 (too many password attempts), or a generic one without it', () => {
+    const limited = new HttpErrorResponse({ status: 429, error: { message: '嘗試次數過多，請 42 秒後再試 (Too many attempts.)' } });
+    expect(describeError(limited)).toBe('嘗試次數過多，請 42 秒後再試 (Too many attempts.)');
+    expect(describeError(new HttpErrorResponse({ status: 429 }))).toBe('嘗試次數過多，請稍後再試');
+  });
 });

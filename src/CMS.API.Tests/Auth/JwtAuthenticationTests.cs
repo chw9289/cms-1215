@@ -28,7 +28,7 @@ public class JwtAuthenticationTests : IDisposable
     public JwtAuthenticationTests()
     {
         _client = _factory.CreateClient();
-        _factory.AppUsers.SetPasswordHash("helen", DefaultPasswordHasher.ComputeHash(Password));
+        _factory.AppUsers.SetPasswordHash("helen", _factory.Hasher.Hash(Password));
     }
 
     public void Dispose()

@@ -11,7 +11,6 @@ namespace CMS.API.Tests.AppUsers;
 public class AppUsersControllerTests : IDisposable
 {
     private const string Url = "/api/app-users";
-    private static readonly string DefaultHash = DefaultPasswordHasher.ComputeHash(FakeSysConfigRepository.DefaultPassword);
 
     private readonly CmsApiFactory _factory = new();
     private readonly HttpClient _client;
@@ -165,8 +164,8 @@ public class AppUsersControllerTests : IDisposable
         Assert.NotNull(created.PasswordUpdatedTime);
         Assert.True(created.PasswordUpdatedTime >= before);
 
-        Assert.Equal(DefaultHash, _factory.AppUsers.GetPasswordHash(created.Pkid));
-        Assert.Equal(64, DefaultHash.Length);
+        Assert.True(_factory.HasPassword(created.Pkid, FakeSysConfigRepository.DefaultPassword));
+        Assert.StartsWith("pbkdf2-sha256$", _factory.AppUsers.GetPasswordHash(created.Pkid));
     }
 
     [Fact]
@@ -180,7 +179,7 @@ public class AppUsersControllerTests : IDisposable
 
         Assert.Equal(HttpStatusCode.Created, res.StatusCode);
         var created = await res.Content.ReadFromJsonAsync<AppUser>();
-        Assert.Equal(DefaultHash, _factory.AppUsers.GetPasswordHash(created!.Pkid));
+        Assert.True(_factory.HasPassword(created!.Pkid, FakeSysConfigRepository.DefaultPassword));
         Assert.NotEqual(new DateTime(2000, 1, 1), created.PasswordUpdatedTime);
     }
 

@@ -152,6 +152,14 @@ public class AppUserRepository(IDbConnectionFactory db) : IAppUserRepository
             new { userId, passwordHash }) > 0;
     }
 
+    public async Task UpgradePasswordHashAsync(string userId, string currentHash, string newHash)
+    {
+        using var conn = db.CreateConnection();
+        await conn.ExecuteAsync(
+            "UPDATE AppUser SET PasswordHash = @newHash WHERE UserId = @userId AND PasswordHash = @currentHash",
+            new { userId, currentHash, newHash });
+    }
+
     public async Task<GuardedWrite> DeleteAsync(int pkid)
     {
         using var conn = db.CreateConnection();

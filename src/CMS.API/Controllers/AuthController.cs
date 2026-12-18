@@ -1,10 +1,9 @@
-using System.Security.Cryptography;
-using System.Text;
 using CMS.API.Models;
 using CMS.API.Repositories;
 using CMS.API.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace CMS.API.Controllers;
 
@@ -15,7 +14,8 @@ namespace CMS.API.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/auth")]
-public class AuthController(IAppUserRepository users, AccessTokenService tokens, DefaultPasswordHasher passwords)
+public class AuthController(
+    IAppUserRepository users, AccessTokenService tokens, DefaultPasswordHasher passwords, PasswordHasher hasher)
     : ControllerBase
 {
     public const string InvalidCredentialsMessage = "Invalid credentials";
@@ -23,27 +23,34 @@ public class AuthController(IAppUserRepository users, AccessTokenService tokens,
         "JWT 簽章金鑰未設定或長度不足（SysConfig appConfig.symmetricSecurityKey，至少 32 bytes）";
 
     /// <summary>
-    /// Checks UserId (exact, case-sensitive), IsActive = 1 and PasswordHash = SHA-256(password).
-    /// Any failure returns the same 401 so the caller cannot tell which check failed.
+    /// Checks UserId (exact, case-sensitive), IsActive = 1 and the password against PasswordHash
+    /// (<see cref="PasswordHasher"/>). Any failure returns the same 401 so the caller cannot tell which check failed.
+    /// A stored hash in an older format is replaced by a current one on success. At most
+    /// <see cref="PasswordAttemptLimits"/> attempts per client per window: past that, 429 with Retry-After.
     /// </summary>
     [HttpPost("login")]
     [AllowAnonymous]
+    [EnableRateLimiting(PasswordAttemptLimits.Policy)]
     [ProducesResponseType<LoginResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     public async Task<ActionResult<LoginResponse>> Login([FromBody] LoginRequest request)
     {
         if (string.IsNullOrEmpty(request.UserId) || string.IsNullOrEmpty(request.Password))
             return InvalidCredentials();
 
         var credential = await users.GetCredentialAsync(request.UserId);
-        // Hash even when the user is unknown so response time does not reveal whether the UserId exists.
-        var suppliedHash = DefaultPasswordHasher.ComputeHash(request.Password);
+        // Verified even when the user is unknown (against a dummy hash) so response time does not reveal whether it exists.
+        var check = hasher.Verify(credential?.PasswordHash, request.Password);
 
         if (credential is null
             || !string.Equals(credential.UserId, request.UserId, StringComparison.Ordinal)
             || !credential.IsActive
-            || !HashEquals(credential.PasswordHash, suppliedHash))
+            || check == PasswordCheck.Failed)
             return InvalidCredentials();
+
+        if (check == PasswordCheck.OkNeedsRehash)
+            await users.UpgradePasswordHashAsync(credential.UserId, credential.PasswordHash, hasher.Hash(request.Password));
 
         var token = await tokens.CreateTokenAsync(
             credential.UserId, credential.UserName, credential.RoleIds, credential.PasswordUpdatedTime);
@@ -86,18 +93,21 @@ public class AuthController(IAppUserRepository users, AccessTokenService tokens,
 
     /// <summary>
     /// Changes the signed-in user's password (user = the JWT's <c>userId</c> claim, never the body). In order:
-    /// the current password must hash (SHA-256) to the stored PasswordHash, the new password must pass
+    /// the current password must match the stored PasswordHash, the new password must pass
     /// <see cref="PasswordPolicy"/>, and the confirmation must match. Any failure is a 400 validation problem
     /// keyed by the offending field, and nothing changes. A wrong current password is 400, not 401, so the
-    /// client does not mistake it for an expired session and sign out. On success PasswordHash = SHA-256(new)
+    /// client does not mistake it for an expired session and sign out. On success PasswordHash = a new hash of it
     /// and PasswordUpdatedTime = now (UTC), which ends every other session (their tokens carry the old password
-    /// stamp); 200 with a new <see cref="LoginResponse"/> so this session carries on.
+    /// stamp); 200 with a new <see cref="LoginResponse"/> so this session carries on. Attempts are limited per
+    /// user like login (<see cref="PasswordAttemptLimits"/>), so a stolen session cannot guess the current password.
     /// </summary>
     [HttpPost("change-password")]
+    [EnableRateLimiting(PasswordAttemptLimits.Policy)]
     [ProducesResponseType<LoginResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     public async Task<ActionResult<LoginResponse>> ChangePassword([FromBody] ChangePasswordRequest request)
     {
         var userId = User.FindFirst(AccessTokenService.UserIdClaim)?.Value;
@@ -107,7 +117,7 @@ public class AuthController(IAppUserRepository users, AccessTokenService tokens,
         if (credential is null) return NotFound();
 
         if (string.IsNullOrEmpty(request.CurrentPassword)
-            || !HashEquals(credential.PasswordHash, DefaultPasswordHasher.ComputeHash(request.CurrentPassword)))
+            || hasher.Verify(credential.PasswordHash, request.CurrentPassword) == PasswordCheck.Failed)
             return PasswordError(nameof(ChangePasswordRequest.CurrentPassword), CurrentPasswordIncorrectMessage);
 
         if (!PasswordPolicy.IsComplex(request.NewPassword))
@@ -116,7 +126,7 @@ public class AuthController(IAppUserRepository users, AccessTokenService tokens,
         if (!string.Equals(request.NewPassword, request.ConfirmPassword, StringComparison.Ordinal))
             return PasswordError(nameof(ChangePasswordRequest.ConfirmPassword), PasswordMismatchMessage);
 
-        if (!await users.SetPasswordAsync(credential.UserId, DefaultPasswordHasher.ComputeHash(request.NewPassword!)))
+        if (!await users.SetPasswordAsync(credential.UserId, hasher.Hash(request.NewPassword!)))
             return NotFound();
 
         var updated = await users.GetCredentialAsync(credential.UserId);
@@ -131,7 +141,7 @@ public class AuthController(IAppUserRepository users, AccessTokenService tokens,
     /// Admin only (<see cref="AuthPolicies.Admin"/>: 401 without a token, 403 without the Admin role, enforced
     /// before the body is read). Resets the AppUser with the body's UserId (trimmed, required; matched like the
     /// DB collation) to the default password: reads SysConfig appConfig.defaultPassword at request time, sets
-    /// PasswordHash = SHA-256(defaultPassword) and PasswordUpdatedTime = now (UTC). Returns 204 with no body —
+    /// PasswordHash = a new hash of defaultPassword and PasswordUpdatedTime = now (UTC). Returns 204 with no body —
     /// no password or hash ever leaves the server. 400 missing UserId, 404 unknown user, 500 default password
     /// not configured (nothing changes on any failure). The target's existing tokens stop working (their password stamp no longer matches).
     /// </summary>
@@ -170,10 +180,4 @@ public class AuthController(IAppUserRepository users, AccessTokenService tokens,
     }
 
     private UnauthorizedObjectResult InvalidCredentials() => Unauthorized(new { message = InvalidCredentialsMessage });
-
-    /// <summary>Constant-time compare of hex hashes, ignoring hex letter case in the stored value.</summary>
-    private static bool HashEquals(string storedHash, string suppliedHash)
-        => CryptographicOperations.FixedTimeEquals(
-            Encoding.UTF8.GetBytes(storedHash.Trim().ToLowerInvariant()),
-            Encoding.UTF8.GetBytes(suppliedHash));
 }

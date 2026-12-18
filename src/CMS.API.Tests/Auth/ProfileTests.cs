@@ -23,7 +23,7 @@ public class ProfileTests : IDisposable
     {
         _client = _factory.CreateClient();
         // Seed: admin@example.com (pkid 1), helen (pkid 2, active, Admin + Editor), jenny (pkid 3, inactive, User).
-        _factory.AppUsers.SetPasswordHash("helen", DefaultPasswordHasher.ComputeHash(Password));
+        _factory.AppUsers.SetPasswordHash("helen", _factory.Hasher.Hash(Password));
     }
 
     public void Dispose()

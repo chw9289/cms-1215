@@ -19,7 +19,10 @@ builder.Services.AddSingleton<IDbConnectionFactory, SqlConnectionFactory>();
 builder.Services.AddScoped<IAppRoleRepository, AppRoleRepository>();
 builder.Services.AddScoped<IAppUserRepository, AppUserRepository>();
 builder.Services.AddScoped<ISysConfigRepository, SysConfigRepository>();
+builder.Services.AddSingleton(new PasswordHasher());
 builder.Services.AddScoped<DefaultPasswordHasher>();
+// Login and change-password: at most PasswordAttemptLimits:PermitLimit attempts per client per window, then 429.
+builder.Services.AddPasswordAttemptLimits();
 builder.Services.AddScoped<AccessTokenService>();
 builder.Services.AddScoped<IPublishStatusRepository, PublishStatusRepository>();
 builder.Services.AddScoped<IPartnerRepository, PartnerRepository>();
@@ -89,6 +92,7 @@ app.UseSwaggerUI(); // served at /swagger
 
 app.UseCors(LocalhostCors);
 app.UseAuthentication();
+app.UseRateLimiter(); // after authentication: change-password is limited per signed-in user
 app.UseAuthorization();
 app.MapControllers();
 

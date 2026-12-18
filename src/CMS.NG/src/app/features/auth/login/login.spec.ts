@@ -91,6 +91,20 @@ describe('Login', () => {
     expect(router.navigateByUrl).not.toHaveBeenCalled();
   });
 
+  it('shows the wait from a 429 (too many attempts) instead of the wrong-password message', async () => {
+    auth.login.and.returnValue(throwError(() => new HttpErrorResponse({
+      status: 429, error: { message: '嘗試次數過多，請 42 秒後再試 (Too many attempts.)' },
+    })));
+    await create();
+    fillAndSubmit();
+
+    const shown = el.querySelector('[data-testid="login-error"]')?.textContent;
+    expect(shown).toContain('嘗試次數過多，請 42 秒後再試');
+    expect(shown).not.toContain('帳號或密碼錯誤');
+    expect(fixture.componentInstance.form.controls.password.value).toBe('');
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+  });
+
   it('ignores repeated submits while a login is in flight', async () => {
     const pending = new Subject<AuthUser>();
     auth.login.and.returnValue(pending);

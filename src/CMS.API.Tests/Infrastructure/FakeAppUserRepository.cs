@@ -212,6 +212,16 @@ public class FakeAppUserRepository : IAppUserRepository
         }
     }
 
+    public Task UpgradePasswordHashAsync(string userId, string currentHash, string newHash)
+    {
+        lock (_lock)
+        {
+            var row = _rows.FirstOrDefault(r => string.Equals(r.User.UserId, userId, StringComparison.OrdinalIgnoreCase));
+            if (row is not null && row.PasswordHash == currentHash) row.PasswordHash = newHash;
+            return Task.CompletedTask;
+        }
+    }
+
     /// <summary>Whether other rows still reference a UserId; the factory wires it to the API key and token usage fakes
     /// (FK_AppUserApiKey_AppUser and FK_TokenUsage_AppUser do not cascade, so the SQL delete fails with 547).</summary>
     public Func<string, bool> IsReferenced { get; set; } = _ => false;

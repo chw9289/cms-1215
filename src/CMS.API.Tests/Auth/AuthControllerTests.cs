@@ -24,8 +24,8 @@ public class AuthControllerTests : IDisposable
     {
         _client = _factory.CreateClient();
         // helen: active, roles Admin + Editor. jenny: inactive, role User.
-        _factory.AppUsers.SetPasswordHash("helen", DefaultPasswordHasher.ComputeHash(Password));
-        _factory.AppUsers.SetPasswordHash("jenny", DefaultPasswordHasher.ComputeHash(Password));
+        _factory.AppUsers.SetPasswordHash("helen", _factory.Hasher.Hash(Password));
+        _factory.AppUsers.SetPasswordHash("jenny", _factory.Hasher.Hash(Password));
     }
 
     public void Dispose()
@@ -35,6 +35,8 @@ public class AuthControllerTests : IDisposable
     }
 
     private Task<HttpResponseMessage> LoginAsync(object body, string url = Url) => _client.PostAsJsonAsync(url, body);
+
+    private async Task<string> StoredHashAsync(string userId) => (await _factory.AppUsers.GetCredentialAsync(userId))!.PasswordHash;
 
     private static JwtSecurityToken ValidateToken(string token, string signingKey)
     {
@@ -76,7 +78,7 @@ public class AuthControllerTests : IDisposable
         var json = await (await LoginAsync(new { userId = "helen", password = Password })).Content.ReadAsStringAsync();
 
         Assert.DoesNotContain("passwordHash", json, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain(DefaultPasswordHasher.ComputeHash(Password), json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(await StoredHashAsync("helen"), json, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(Password, json);
         using var doc = JsonDocument.Parse(json);
         Assert.Equal(["userId", "userName", "accessToken"],
@@ -89,9 +91,10 @@ public class AuthControllerTests : IDisposable
         var body = (await (await LoginAsync(new { userId = "helen", password = Password }))
             .Content.ReadFromJsonAsync<LoginResponse>())!;
         var token = new JwtSecurityTokenHandler().ReadJwtToken(body.AccessToken);
+        var stored = await StoredHashAsync("helen");
 
         Assert.DoesNotContain(token.Claims, c =>
-            c.Value.Contains(DefaultPasswordHasher.ComputeHash(Password), StringComparison.OrdinalIgnoreCase)
+            c.Value.Contains(stored, StringComparison.OrdinalIgnoreCase)
             || c.Type.Contains("password", StringComparison.OrdinalIgnoreCase));
     }
 
@@ -116,7 +119,7 @@ public class AuthControllerTests : IDisposable
     [Fact]
     public async Task Login_UserWithoutRoles_HasNoRoleClaims()
     {
-        _factory.AppUsers.SetPasswordHash("admin@example.com", DefaultPasswordHasher.ComputeHash(Password));
+        _factory.AppUsers.SetPasswordHash("admin@example.com", _factory.Hasher.Hash(Password));
         var pkid = (await _factory.AppUsers.GetAllAsync()).Single(u => u.UserId == "admin@example.com").Pkid;
         await _factory.AppUsers.UpdateAsync(new AppUserRequest
             { Pkid = pkid, UserId = "admin@example.com", UserName = "System Admin", IsActive = true, RoleIds = [] });
