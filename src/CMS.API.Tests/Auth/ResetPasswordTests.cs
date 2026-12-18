@@ -90,8 +90,8 @@ public class ResetPasswordTests : IDisposable
         var res = await PostAsync(new { userId = "jenny" }, token);
 
         Assert.Equal(HttpStatusCode.NoContent, res.StatusCode);
-        Assert.Equal(DefaultPasswordHasher.ComputeHash(RuntimeDefaultPassword), JennyHash);
-        Assert.NotEqual(DefaultPasswordHasher.ComputeHash(FakeSysConfigRepository.DefaultPassword), JennyHash);
+        Assert.True(_factory.HasPassword(JennyPkid, RuntimeDefaultPassword));
+        Assert.False(_factory.HasPassword(JennyPkid, FakeSysConfigRepository.DefaultPassword));
         var time = (await _factory.AppUsers.GetByIdAsync(JennyPkid))!.PasswordUpdatedTime;
         Assert.NotNull(time);
         Assert.True(time >= before && time <= DateTime.UtcNow.AddSeconds(1));
@@ -108,7 +108,7 @@ public class ResetPasswordTests : IDisposable
     {
         SetAppConfig(RuntimeDefaultPassword);
         await AddUserAsync("bob", "Editor");
-        _factory.AppUsers.SetPasswordHash("bob", DefaultPasswordHasher.ComputeHash("old-Passw0rd"));
+        _factory.AppUsers.SetPasswordHash("bob", _factory.Hasher.Hash("old-Passw0rd"));
 
         var res = await PostAsync(new { userId = "bob" }, await LoginAsync("helen"));
 
@@ -125,7 +125,7 @@ public class ResetPasswordTests : IDisposable
         var res = await PostAsync(new { userId = "jenny" }, await LoginAsync("carol"));
 
         Assert.Equal(HttpStatusCode.NoContent, res.StatusCode);
-        Assert.Equal(DefaultPasswordHasher.ComputeHash(FakeSysConfigRepository.DefaultPassword), JennyHash);
+        Assert.True(_factory.HasPassword(JennyPkid, FakeSysConfigRepository.DefaultPassword));
     }
 
     [Fact]
@@ -137,7 +137,7 @@ public class ResetPasswordTests : IDisposable
             new { userId = "jenny", password = "client-chosen", passwordHash = "client-hash", pkid = 1 }, token);
 
         Assert.Equal(HttpStatusCode.NoContent, res.StatusCode);
-        Assert.Equal(DefaultPasswordHasher.ComputeHash(FakeSysConfigRepository.DefaultPassword), JennyHash);
+        Assert.True(_factory.HasPassword(JennyPkid, FakeSysConfigRepository.DefaultPassword));
         Assert.Equal("seed-hash-1", _factory.AppUsers.GetPasswordHash(1));
     }
 
@@ -194,7 +194,7 @@ public class ResetPasswordTests : IDisposable
     public async Task NonAdmin_CannotResetThemselvesEither()
     {
         await AddUserAsync("bob");
-        var bobHash = DefaultPasswordHasher.ComputeHash(RealJwt.Password);
+        var bobHash = _factory.AppUsers.GetPasswordHash(4);
 
         var res = await PostAsync(new { userId = "bob" }, await LoginAsync("bob"));
 

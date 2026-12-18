@@ -1,4 +1,5 @@
 using CMS.API.Repositories;
+using CMS.API.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
@@ -29,6 +30,12 @@ public class CmsApiFactory : WebApplicationFactory<Program>
     public FakeApiKeyRepository ApiKeys { get; } = new();
     public FakeTokenUsageRepository TokenUsage { get; } = new();
 
+    /// <summary>The API's password hasher, with few iterations so tests stay fast (the format is the same).</summary>
+    public PasswordHasher Hasher { get; } = new(iterations: 1_000);
+
+    /// <summary>Password attempts per client per minute; high so only tests about the limit reach it.</summary>
+    public int PasswordAttemptLimit { get; init; } = 10_000;
+
     /// <summary>The API's TimeProvider: real time unless a test pins it.</summary>
     public TestClock Clock { get; } = new();
 
@@ -52,6 +59,7 @@ public class CmsApiFactory : WebApplicationFactory<Program>
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting("ErrorLog:Path", Path.Combine(ErrorLogDirectory, "cms-.log"));
+        builder.UseSetting($"{PasswordAttemptLimits.Section}:PermitLimit", PasswordAttemptLimit.ToString());
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<IAppRoleRepository>();
@@ -76,6 +84,8 @@ public class CmsApiFactory : WebApplicationFactory<Program>
             services.AddSingleton<IApiKeyRepository>(ApiKeys);
             services.RemoveAll<ITokenUsageRepository>();
             services.AddSingleton<ITokenUsageRepository>(TokenUsage);
+            services.RemoveAll<PasswordHasher>();
+            services.AddSingleton(Hasher);
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(Clock);
             services.RemoveAll<ILookupRepository>();
@@ -90,6 +100,10 @@ public class CmsApiFactory : WebApplicationFactory<Program>
                 .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { }));
         }
     }
+
+    /// <summary>Whether <paramref name="password"/> is the stored password of the user with <paramref name="pkid"/>.</summary>
+    public bool HasPassword(int pkid, string password)
+        => Hasher.Verify(AppUsers.GetPasswordHash(pkid) ?? "", password) != PasswordCheck.Failed;
 
     /// <summary>Everything written to the error log file so far ("" if nothing was).</summary>
     public string ReadErrorLog()

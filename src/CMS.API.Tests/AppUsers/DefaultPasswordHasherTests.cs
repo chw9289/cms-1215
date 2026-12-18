@@ -4,23 +4,6 @@ namespace CMS.API.Tests.AppUsers;
 
 public class DefaultPasswordHasherTests
 {
-    [Fact]
-    public void ComputeHash_IsSha256LowercaseHex()
-    {
-        // NIST test vector for SHA-256("abc")
-        Assert.Equal("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
-            DefaultPasswordHasher.ComputeHash("abc"));
-    }
-
-    [Fact]
-    public void ComputeHash_UsesUtf8()
-    {
-        // SHA-256 of the UTF-8 bytes of "密碼" (e5 af 86 e7 a2 bc)
-        var expected = Convert.ToHexStringLower(
-            System.Security.Cryptography.SHA256.HashData([0xe5, 0xaf, 0x86, 0xe7, 0xa2, 0xbc]));
-        Assert.Equal(expected, DefaultPasswordHasher.ComputeHash("密碼"));
-    }
-
     [Theory]
     [InlineData("""{"defaultPassword":"P@ss"}""", "P@ss")]
     [InlineData("""{ "other": 1, "defaultPassword": " spaced " }""", " spaced ")]

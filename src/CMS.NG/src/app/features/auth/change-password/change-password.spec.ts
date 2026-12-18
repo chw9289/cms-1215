@@ -163,6 +163,25 @@ describe('ChangePassword', () => {
     expect(errorText('currentPassword')).toBeNull();
   });
 
+  it('on a 429 (too many attempts) marks no field, keeps the input and lets the user try again later', () => {
+    render();
+    fill('wrong-pw', VALID, VALID);
+    submit();
+
+    ctrl.expectOne(URL).flush(
+      { message: '嘗試次數過多，請 42 秒後再試 (Too many attempts.)' }, // toasted by httpErrorInterceptor
+      { status: 429, statusText: 'Too Many Requests' });
+    fixture.detectChanges();
+
+    expect(el.querySelectorAll('.error').length).toBe(0);
+    expect(fixture.componentInstance.form.getRawValue())
+      .toEqual({ currentPassword: 'wrong-pw', newPassword: VALID, confirmPassword: VALID });
+    expect(TestBed.inject(AuthService).isAuthenticated()).toBeTrue();
+
+    submit(); // not stuck saving: a second try is sent
+    ctrl.expectOne(URL);
+  });
+
   describe('validators', () => {
     it('isPasswordComplex: length >= 8 and at least 3 of upper / lower / digit / symbol', () => {
       for (const ok of ['abcdef1!', 'ABCDEF1!', 'Abcdefgh1', 'Abcdefg!', 'Ab1!Ab1!Ab1!', 'pass word 1A', 'a~b{c}D9'])

@@ -25,8 +25,13 @@ public interface IAppUserRepository
 
     /// <summary>Sets PasswordHash (already hashed) and PasswordUpdatedTime = now (UTC) for the given UserId;
     /// false when the user does not exist. Used by self-service change-password (after the current password is
-    /// verified) and the Admin reset-to-default. The only way PasswordHash changes after create.</summary>
+    /// verified) and the Admin reset-to-default. The only way the password changes after create.</summary>
     Task<bool> SetPasswordAsync(string userId, string passwordHash);
+
+    /// <summary>Replaces an old-format PasswordHash with a new hash of the same password, after a login proved it.
+    /// Only while the stored value is still <paramref name="currentHash"/> (a password changed meanwhile wins), and
+    /// PasswordUpdatedTime is left alone: the password did not change, so no session ends.</summary>
+    Task UpgradePasswordHashAsync(string userId, string currentHash, string newHash);
 
     /// <summary>Refused (<see cref="GuardedWrite.LastAdmin"/>) when it would leave no active Admin.</summary>
     Task<GuardedWrite> DeleteAsync(int pkid);

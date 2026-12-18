@@ -25,5 +25,7 @@ export function describeError(err: HttpErrorResponse): string {
   if (body?.message) return body.message;
   if (body?.errors) return Object.values(body.errors).flat().join('；');
   if (err.status === 404) return '找不到資料';
+  // The API sends its own message with the wait; this covers a 429 without one (e.g. from a proxy).
+  if (err.status === 429) return '嘗試次數過多，請稍後再試';
   return body?.title ?? `伺服器錯誤 (${err.status})`;
 }
