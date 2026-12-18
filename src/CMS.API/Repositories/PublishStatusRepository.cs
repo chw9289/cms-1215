@@ -71,11 +71,12 @@ public class PublishStatusRepository(IDbConnectionFactory db) : IPublishStatusRe
     public async Task CreateAsync(PublishStatusRequest request)
     {
         using var conn = db.CreateConnection();
-        // pkid is not IDENTITY: it is inserted from the request.
-        await conn.ExecuteAsync("""
+        // pkid is not IDENTITY: it is inserted from the request. Another create of the same pkid can land between the
+        // controller's ExistsAsync check and this insert: that is a DuplicateKeyException, answered like the check (409).
+        await SqlErrors.TranslateAsync(() => conn.ExecuteAsync("""
             INSERT INTO PublishStatus (pkid, Description, IsDraft, IsPublished, IsDiscontinued)
             VALUES (@Pkid, @Description, @IsDraft, @IsPublished, @IsDiscontinued)
-            """, ToParams(request));
+            """, ToParams(request)));
     }
 
     public async Task<bool> UpdateAsync(PublishStatusRequest request)
