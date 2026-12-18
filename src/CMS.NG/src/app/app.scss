@@ -113,3 +113,64 @@
 
   .user-info { margin: 0; }
 }
+
+/* ---- Phone-narrow (see NARROW_SCREEN_QUERY): the sidebar is a drawer over the page, opened from a top bar. ---- */
+
+.topbar { display: none; }
+
+.layout.narrow {
+  grid-template-columns: 1fr;
+  grid-template-rows: auto 1fr;
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    position: sticky;
+    top: 0;
+    z-index: 900;
+    padding: 0.6rem 1rem;
+    background: #1e293b;
+    color: #fff;
+
+    .menu-btn { font-size: 1.25rem; }
+    .brand-name { font-size: 1.1rem; font-weight: 700; letter-spacing: 0.05em; }
+  }
+
+  .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 1001;
+    width: min(17rem, 85vw);
+    height: 100vh;
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition: transform 0.2s, visibility 0s 0.2s;
+    box-shadow: 0 0 24px rgb(0 0 0 / 0.3);
+  }
+
+  &.drawer-open .sidebar {
+    transform: none;
+    visibility: visible;
+    transition: transform 0.2s;
+  }
+
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    background: rgb(15 23 42 / 0.45);
+  }
+
+  .content { padding: 1rem 0.75rem; }
+}
+
+.icon-btn:focus-visible, .nav-group:focus-visible, .nav-item:focus-visible, .user-info:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .layout, .layout.narrow .sidebar { transition: none; }
+}
