@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import { Injectable, Signal, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { environment } from '@env/environment';
-import { AuthService } from './auth.service';
+import { ADMIN_ROLE, AuthService } from './auth.service';
 import { roleLockedRoutes } from './menu-routes';
 
 /** GET /api/menu-groups/mine: the signed-in user's menu, already filtered by the API. */
@@ -94,6 +94,17 @@ export class MenuService {
     return this._groups()[0]?.items[0]?.route ?? '/profile';
   }
 
+  /**
+   * Whether the signed-in user may open the page at `url` (any path or query: only its first segment counts):
+   * Admins open every page; anyone else only pages of their loaded menu. menuGuard and cross-page links both use it,
+   * so a link is never shown to a page the guard would refuse. Pages marked `menuFree` are not known here.
+   */
+  canOpen(url: string): boolean {
+    if (this.auth.hasRole(ADMIN_ROLE)) return true;
+    const path = `/${firstSegment(url)}`;
+    return this._status() === 'loaded' && this._groups().some((g) => g.items.some((i) => i.route === path));
+  }
+
   /** Fetches the menu again; a request still in flight is dropped. Errors leave an empty menu (status failed). */
   reload(): void {
     this.request?.unsubscribe();
@@ -132,4 +143,9 @@ export class MenuService {
     this.waiters = [];
     waiters.forEach((resolve) => resolve());
   }
+}
+
+/** "courses" for "/courses/5/edit?x=1"; "" for "/". */
+export function firstSegment(url: string): string {
+  return url.split(/[?#]/)[0].split('/').filter(Boolean)[0] ?? '';
 }

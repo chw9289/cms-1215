@@ -53,6 +53,8 @@ sqlcmd -S .\SQLEXPRESS -d CMS -E -C -i database\menu.sql
   at runtime on this machine.
 - `PDFsharp`: keep on exactly 6.2.4 (the project file pins it), the last MIT release. 6.5 and later are
   AGPL-3.0 and throw `PdfSharpLicenseException` without a licence key.
+- `chart.js`: exactly 4.6.3 (`package.json` pins it), for PrimeNG `p-chart` on Token 使用量總覽. PrimeNG 20 loads
+  `chart.js/auto`, so stay on 4.x; check the dashboard's charts before moving the pin.
 
 ## Course sheet PDF
 

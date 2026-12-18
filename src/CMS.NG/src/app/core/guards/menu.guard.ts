@@ -3,7 +3,7 @@ import { CanActivateChildFn, CanActivateFn, Router, UrlTree } from '@angular/rou
 import { MessageService } from 'primeng/api';
 import { ADMIN_ROLE, AuthService } from '@core/services/auth.service';
 import { MenuRouteData } from '@core/services/menu-routes';
-import { MenuService } from '@core/services/menu.service';
+import { firstSegment, MenuService } from '@core/services/menu.service';
 
 export type { MenuRouteData } from '@core/services/menu-routes';
 
@@ -31,10 +31,7 @@ export const menuGuard: CanActivateFn & CanActivateChildFn = async (route, state
   await menu.whenSettled();
   if (data.requiredRole && !auth.hasRole(data.requiredRole)) return await deny();
   if (auth.hasRole(ADMIN_ROLE) || data.menuFree) return true;
-
-  const path = `/${firstSegment(state.url)}`;
-  const allowed = menu.status() === 'loaded' && menu.groups().some((g) => g.items.some((i) => i.route === path));
-  return allowed || (await deny());
+  return menu.canOpen(state.url) || (await deny());
 
   async function deny(): Promise<UrlTree> {
     await menu.whenSettled(); // the landing page comes from the menu
@@ -54,8 +51,4 @@ export const landingGuard: CanActivateFn = async (_route, state) => {
   // A menu item whose route has no page lands here as an unknown URL: go to My Profile instead of looping.
   return router.parseUrl(firstSegment(state.url) === firstSegment(landing) ? '/profile' : landing);
 };
-
-function firstSegment(url: string): string {
-  return url.split(/[?#]/)[0].split('/').filter(Boolean)[0] ?? '';
-}
 

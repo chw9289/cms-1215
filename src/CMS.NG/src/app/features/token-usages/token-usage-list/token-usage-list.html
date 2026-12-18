@@ -3,6 +3,11 @@
     <h1>Token 使用量 Token usage</h1>
     <span class="subtitle">Claude Code 每日使用量（台北日期）。費用為牌價估算，非實際帳單。</span>
   </div>
+  @if (chartLink(); as params) {
+    <div class="actions">
+      <a [routerLink]="dashboardPath" [queryParams]="params" data-testid="chart-link">看圖表 →</a>
+    </div>
+  }
 </header>
 
 <section class="page-card">

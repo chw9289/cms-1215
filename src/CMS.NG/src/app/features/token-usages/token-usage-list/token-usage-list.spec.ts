@@ -1,12 +1,19 @@
+import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { of } from 'rxjs';
 import { AuthService } from '@core/services/auth.service';
 import { LookupService } from '@core/services/lookup.service';
+import { MenuService } from '@core/services/menu.service';
 import { clickPButton, provideTestingDefaults } from '@core/testing/test-providers';
 import { toIsoDate } from '@core/utils/date.util';
 import { agentTypeLabel, TokenUsageResult } from '../token-usage.model';
 import { TokenUsageService } from '../token-usage.service';
 import { FILTERS_KEY, TokenUsageList, currentMonth, inputBreakdown } from './token-usage-list';
+
+@Component({ template: '' })
+class Blank {}
 
 describe('TokenUsageList', () => {
   const result: TokenUsageResult = {
@@ -27,6 +34,7 @@ describe('TokenUsageList', () => {
   let service: jasmine.SpyObj<TokenUsageService>;
   let lookups: jasmine.SpyObj<LookupService>;
   let auth: jasmine.SpyObj<AuthService>;
+  let canOpen: jasmine.Spy;
 
   async function create(isAdmin: boolean): Promise<void> {
     auth.hasRole.and.returnValue(isAdmin);
@@ -49,6 +57,7 @@ describe('TokenUsageList', () => {
     lookups.models.and.returnValue(of([{ model: 'claude-haiku-5-5' }, { model: 'claude-opus-5-5' }]));
     lookups.appUsers.and.returnValue(of([{ pkid: 1, userId: 'dev1', userName: 'Dev One' }]));
     auth = jasmine.createSpyObj<AuthService>('AuthService', ['hasRole']);
+    canOpen = jasmine.createSpy('canOpen').and.returnValue(true);
 
     await TestBed.configureTestingModule({
       imports: [TokenUsageList],
@@ -57,6 +66,8 @@ describe('TokenUsageList', () => {
         { provide: TokenUsageService, useValue: service },
         { provide: LookupService, useValue: lookups },
         { provide: AuthService, useValue: auth },
+        { provide: MenuService, useValue: { canOpen } },
+        provideRouter([{ path: 'token-usages', component: TokenUsageList }, { path: 'token-dashboard', component: Blank }]),
       ],
     }).compileComponents();
   });
@@ -242,5 +253,69 @@ describe('TokenUsageList', () => {
     expect(text).toContain('快取寫入 (5 分鐘) 30,000');
     expect(text).toContain('快取寫入 (1 小時) 80,000');
     expect(text).toContain('快取讀取 2,500,000');
+  });
+
+  // ---------- links with the dashboard (#32) ----------
+
+  /** Opens the page through the router, as a link from the dashboard would. */
+  async function navigate(url: string, isAdmin = false): Promise<RouterTestingHarness> {
+    auth.hasRole.and.returnValue(isAdmin);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(url, TokenUsageList);
+    el = harness.routeNativeElement!;
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    return harness;
+  }
+
+  it('takes filters from the URL over the saved ones, resets what the URL leaves out, and clears the URL', async () => {
+    sessionStorage.setItem(FILTERS_KEY, JSON.stringify({
+      from: '2026-11-01', to: '2026-11-30', userId: null, project: 'old', model: 'claude-haiku-5-5', agentType: 'Explore',
+      groupByAgent: false,
+    }));
+
+    await navigate('/token-usages?from=2026-12-09&to=2026-12-09&agentType=Explore&groupByAgent=true');
+
+    expect(service.query).toHaveBeenCalledOnceWith({
+      from: '2026-12-09', to: '2026-12-09', userId: null, project: null, model: null, agentType: 'Explore', groupByAgent: true,
+    });
+    expect(TestBed.inject(Router).url).toBe('/token-usages');
+    expect(JSON.parse(sessionStorage.getItem(FILTERS_KEY)!).from).toBe('2026-12-09');
+  });
+
+  it('restores the saved filters when the URL lacks a valid from or to, and still clears the URL', async () => {
+    sessionStorage.setItem(FILTERS_KEY, JSON.stringify(
+      { from: '2026-11-01', to: '2026-11-30', userId: null, project: 'cms', model: null }));
+
+    await navigate('/token-usages?from=2026-12-09&to=2026-02-31&project=x');
+
+    expect(service.query).toHaveBeenCalledOnceWith(jasmine.objectContaining({ from: '2026-11-01', project: 'cms' }));
+    expect(TestBed.inject(Router).url).toBe('/token-usages');
+  });
+
+  it('shows the range error for a URL whose to is before its from, without querying', async () => {
+    await navigate('/token-usages?from=2026-12-10&to=2026-12-01');
+
+    expect(service.query).not.toHaveBeenCalled();
+    expect(el.querySelector('[data-testid="range-error"]')!.textContent).toContain('結束日期不可早於起始日期');
+  });
+
+  it('links 看圖表 → to the dashboard with the searched range and filters', async () => {
+    await navigate('/token-usages?from=2026-12-01&to=2026-12-31&userId=dev1&project=cms&model=claude-opus-5-5&agentType=main', true);
+
+    expect(el.querySelector('[data-testid="chart-link"]')!.getAttribute('href'))
+      .toBe('/token-dashboard?from=2026-12-01&to=2026-12-31&project=cms&model=claude-opus-5-5&userId=dev1');
+  });
+
+  it('leaves userId out of 看圖表 → for non-admins', async () => {
+    await navigate('/token-usages?from=2026-12-01&to=2026-12-31&userId=dev1');
+    expect(el.querySelector('[data-testid="chart-link"]')!.getAttribute('href')).toBe('/token-dashboard?from=2026-12-01&to=2026-12-31');
+  });
+
+  it('hides 看圖表 → when the dashboard may not be opened', async () => {
+    canOpen.and.returnValue(false);
+    await navigate('/token-usages');
+    expect(el.querySelector('[data-testid="chart-link"]')).toBeNull();
   });
 });
