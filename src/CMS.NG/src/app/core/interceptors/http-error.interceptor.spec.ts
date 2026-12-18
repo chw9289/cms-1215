@@ -44,6 +44,29 @@ describe('httpErrorInterceptor', () => {
     expect(messages.add).not.toHaveBeenCalled();
   });
 
+  it('toasts by status when a blob request fails (the error body is a Blob, so it carries no readable message)', () => {
+    const messages = jasmine.createSpyObj<MessageService>('MessageService', ['add']);
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([httpErrorInterceptor])),
+        provideHttpClientTesting(),
+        { provide: MessageService, useValue: messages },
+      ],
+    });
+    const http = TestBed.inject(HttpClient);
+    const ctrl = TestBed.inject(HttpTestingController);
+    const problem = (status: number) => new Blob([JSON.stringify({ title: 'x', status })], { type: 'application/problem+json' });
+    let failures = 0;
+
+    http.get('/api/courses/9/pdf', { responseType: 'blob' }).subscribe({ error: () => failures++ });
+    ctrl.expectOne('/api/courses/9/pdf').flush(problem(404), { status: 404, statusText: 'Not Found' });
+    http.get('/api/courses/1/pdf', { responseType: 'blob' }).subscribe({ error: () => failures++ });
+    ctrl.expectOne('/api/courses/1/pdf').flush(problem(500), { status: 500, statusText: 'Internal Server Error' });
+
+    expect(failures).toBe(2);
+    expect(messages.add.calls.allArgs().map(([m]) => m.detail)).toEqual(['找不到資料', '伺服器錯誤 (500)']);
+  });
+
   it('describeError() handles validation problem details and connection failures', () => {
     const validation = new HttpErrorResponse({ status: 400, error: { title: 'x', errors: { RoleId: ['必填'], RoleName: ['太長'] } } });
     expect(describeError(validation)).toBe('必填；太長');

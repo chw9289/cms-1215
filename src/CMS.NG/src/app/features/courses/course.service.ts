@@ -21,6 +21,11 @@ export class CourseService {
     return this.http.get<Course>(`${this.baseUrl}/${pkid}`);
   }
 
+  /** 課程簡章: the customer-ready PDF of one course. The caller names the saved file. */
+  downloadPdf(pkid: number): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/${pkid}/pdf`, { responseType: 'blob' });
+  }
+
   create(request: CourseRequest): Observable<Course> {
     return this.http.post<Course>(this.baseUrl, request);
   }

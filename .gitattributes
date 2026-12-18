@@ -5,3 +5,4 @@
 # Binary: never converted or diffed as text.
 *.png binary
 *.ico binary
+*.ttf binary
