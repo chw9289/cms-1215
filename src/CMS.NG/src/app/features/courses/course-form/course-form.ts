@@ -193,7 +193,7 @@ export class CourseForm implements OnInit {
     const done = (pkid: number) => {
       this.saving.set(false);
       this.messages.add({ severity: 'success', summary: '已儲存', detail: `${request.courseId} ${request.title}` });
-      this.router.navigate(['/courses', pkid]);
+      void this.router.navigate(['/courses', pkid]);
     };
     const failed = () => this.saving.set(false); // error toast comes from httpErrorInterceptor
 
@@ -206,7 +206,7 @@ export class CourseForm implements OnInit {
 
   protected cancel(): void {
     const id = this.id();
-    this.router.navigate(id !== undefined ? ['/courses', id] : ['/courses']);
+    void this.router.navigate(id !== undefined ? ['/courses', id] : ['/courses']);
   }
 }
 

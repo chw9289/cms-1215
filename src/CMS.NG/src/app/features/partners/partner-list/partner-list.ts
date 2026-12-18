@@ -102,20 +102,20 @@ export class PartnerList implements OnInit {
   }
 
   protected add(): void {
-    this.router.navigate(['/partners/new']);
+    void this.router.navigate(['/partners/new']);
   }
 
   protected view(p: Partner): void {
-    this.router.navigate(['/partners', p.pkid]);
+    void this.router.navigate(['/partners', p.pkid]);
   }
 
   /** 查看課程 — Course list filtered by this row. */
   protected courses(x: { pkid: number }): void {
-    this.router.navigate(['/courses'], { queryParams: { partnerPkid: x.pkid } });
+    void this.router.navigate(['/courses'], { queryParams: { partnerPkid: x.pkid } });
   }
 
   protected edit(p: Partner): void {
-    this.router.navigate(['/partners', p.pkid, 'edit']);
+    void this.router.navigate(['/partners', p.pkid, 'edit']);
   }
 
   protected remove(p: Partner): void {

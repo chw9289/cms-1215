@@ -1,14 +1,25 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { of, throwError } from 'rxjs';
-import { Confirmation, ConfirmationService } from 'primeng/api';
+import { Subject, of, throwError } from 'rxjs';
+import { Confirmation, ConfirmationService, MessageService } from 'primeng/api';
 import { LookupService } from '@core/services/lookup.service';
 import { loadImage, referenceQrDataUrl } from '@core/testing/qr-testing';
 import { clickPButton, provideTestingDefaults } from '@core/testing/test-providers';
 import { CourseService } from '../course.service';
 import { sampleCourse } from '../course.testing';
 import { CourseDetail, courseShowUrl } from './course-detail';
+
+/**
+ * Shared example links for the public course page. The same list, character for character, is in
+ * src/CMS.API.Tests/Courses/CourseLinkTests.cs (Examples): change both together.
+ */
+const COURSE_LINK_EXAMPLES: [pkid: number, courseId: string, url: string][] = [
+  [3, 'AZ-900', 'https://www.uuu.com.tw/Course/Show/3/AZ-900'],
+  [7, 'C# 101/A', 'https://www.uuu.com.tw/Course/Show/7/C%23%20101%2FA'],
+  [12, "A!'(B)*", "https://www.uuu.com.tw/Course/Show/12/A!'(B)*"],
+  [15, '雲端-1+2&3', 'https://www.uuu.com.tw/Course/Show/15/%E9%9B%B2%E7%AB%AF-1%2B2%263'],
+];
 
 describe('CourseDetail', () => {
   const course = sampleCourse({ pkid: 3 });
@@ -40,7 +51,7 @@ describe('CourseDetail', () => {
   }
 
   beforeEach(async () => {
-    service = jasmine.createSpyObj<CourseService>('CourseService', ['getById', 'delete']);
+    service = jasmine.createSpyObj<CourseService>('CourseService', ['getById', 'delete', 'downloadPdf']);
     service.getById.and.returnValue(of(course));
     service.delete.and.returnValue(of(undefined));
     lookups = jasmine.createSpyObj<LookupService>('LookupService', ['certifications', 'jobCategories']);
@@ -136,9 +147,10 @@ describe('CourseDetail', () => {
     const qrCard = () => node('qr')?.closest('section')?.querySelector('h2')?.textContent?.trim();
     const canvasUrl = () => el.querySelector<HTMLCanvasElement>('[data-testid="qr-canvas"]')!.toDataURL('image/png');
 
-    it('builds the public course URL from pkid and CourseId', () => {
-      expect(courseShowUrl({ pkid: 3, courseId: 'AZ-900' })).toBe('https://www.uuu.com.tw/Course/Show/3/AZ-900');
-      expect(courseShowUrl({ pkid: 7, courseId: 'C# 101/A' })).toBe('https://www.uuu.com.tw/Course/Show/7/C%23%20101%2FA');
+    it('builds the public course URL from pkid and CourseId (the same links as the API)', () => {
+      for (const [pkid, courseId, url] of COURSE_LINK_EXAMPLES) {
+        expect(courseShowUrl({ pkid, courseId })).toBe(url);
+      }
     });
 
     it('encodes the course URL and is placed in the 基本資料 card', async () => {
@@ -185,6 +197,93 @@ describe('CourseDetail', () => {
       await create('99');
 
       expect(node('qr')).toBeNull();
+    });
+  });
+
+  describe('下載 PDF (課程簡章)', () => {
+    const pdf = new Blob(['%PDF-1.7'], { type: 'application/pdf' });
+    const button = () => node('pdf-btn')?.querySelector('button');
+    let saved: { href: string; download: string }[];
+
+    beforeEach(() => {
+      saved = [];
+      spyOn(URL, 'createObjectURL').and.returnValue('blob:cms/sheet');
+      spyOn(URL, 'revokeObjectURL');
+      spyOn(HTMLAnchorElement.prototype, 'click').and.callFake(function (this: HTMLAnchorElement) {
+        if (this.hasAttribute('download')) saved.push({ href: this.href, download: this.download });
+      });
+    });
+
+    it('is shown once a course is loaded', async () => {
+      await create('3');
+
+      expect(button()?.textContent).toContain('下載 PDF');
+      expect(button()?.disabled).toBeFalse();
+    });
+
+    it('is not shown when the course is not found', async () => {
+      service.getById.and.returnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+      await create('99');
+
+      expect(node('pdf-btn')).toBeNull();
+    });
+
+    it('fetches the PDF of the loaded course and saves it under the course title', async () => {
+      service.downloadPdf.and.returnValue(of(pdf));
+      await create('3');
+
+      clickPButton(el, 'pdf-btn');
+
+      expect(service.downloadPdf).toHaveBeenCalledOnceWith(3);
+      expect(URL.createObjectURL).toHaveBeenCalledOnceWith(pdf);
+      expect(saved).toEqual([{ href: 'blob:cms/sheet', download: 'Azure_雲端基礎.pdf' }]);
+      expect(URL.revokeObjectURL).toHaveBeenCalledOnceWith('blob:cms/sheet');
+    });
+
+    it('names the file after the title only: no course code, no characters a file name cannot hold', async () => {
+      service.getById.and.returnValue(of({ ...course, courseId: 'ZQX-CODE', title: 'C#/.NET: 入門 <進階>?' }));
+      service.downloadPdf.and.returnValue(of(pdf));
+      await create('3');
+
+      clickPButton(el, 'pdf-btn');
+
+      expect(saved.map((s) => s.download)).toEqual(['C#_.NET_入門_進階_.pdf']);
+    });
+
+    it('is disabled while the download is in progress, so a second click does nothing', async () => {
+      const response = new Subject<Blob>();
+      service.downloadPdf.and.returnValue(response);
+      await create('3');
+
+      clickPButton(el, 'pdf-btn');
+      fixture.detectChanges();
+      expect(button()?.disabled).toBeTrue();
+      clickPButton(el, 'pdf-btn');
+      expect(service.downloadPdf).toHaveBeenCalledTimes(1);
+      expect(saved).toEqual([]);
+
+      response.next(pdf);
+      response.complete();
+      fixture.detectChanges();
+      expect(button()?.disabled).toBeFalse();
+      expect(saved.length).toBe(1);
+    });
+
+    it('re-enables the button when the API fails, saves nothing and adds no message of its own', async () => {
+      service.downloadPdf.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+      const messages = spyOn(TestBed.inject(MessageService), 'add');
+      await create('3');
+
+      clickPButton(el, 'pdf-btn');
+      fixture.detectChanges();
+
+      expect(button()?.disabled).toBeFalse();
+      expect(saved).toEqual([]);
+      expect(messages).not.toHaveBeenCalled();  // httpErrorInterceptor already shows the toast
+
+      service.downloadPdf.and.returnValue(of(pdf));
+      clickPButton(el, 'pdf-btn');
+      expect(saved.length).toBe(1);
     });
   });
 

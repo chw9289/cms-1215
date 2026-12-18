@@ -3,11 +3,16 @@
     <h1>Token 使用量 Token usage</h1>
     <span class="subtitle">Claude Code 每日使用量（台北日期）。費用為牌價估算，非實際帳單。</span>
   </div>
+  @if (chartLink(); as params) {
+    <div class="actions">
+      <a [routerLink]="dashboardPath" [queryParams]="params" data-testid="chart-link">看圖表 →</a>
+    </div>
+  }
 </header>
 
 <section class="page-card">
   <form class="filter-bar" (ngSubmit)="search()">
-    <div class="form-field">
+    <div class="form-field date-field">
       <label for="f-from">日期</label>
       <div class="range">
         <p-datepicker inputId="f-from" name="from" [(ngModel)]="filters.from" dateFormat="yy-mm-dd" placeholder="起" appendTo="body" />
@@ -58,16 +63,16 @@
   <p-table [value]="rows()" [loading]="loading()" [scrollable]="true">
     <ng-template #header>
       <tr>
-        <th style="width: 8rem">日期</th>
-        <th>使用者</th>
-        <th>專案</th>
-        <th>模型</th>
+        <th scope="col" style="width: 8rem">日期</th>
+        <th scope="col">使用者</th>
+        <th scope="col">專案</th>
+        <th scope="col">模型</th>
         @if (splitByAgent()) {
-          <th data-testid="agent-header">代理</th>
+          <th scope="col" data-testid="agent-header">代理</th>
         }
-        <th class="col-num">輸入合計</th>
-        <th class="col-num">輸出</th>
-        <th class="col-num">費用 (牌價估算, USD)</th>
+        <th scope="col" class="col-num">輸入合計</th>
+        <th scope="col" class="col-num">輸出</th>
+        <th scope="col" class="col-num">費用 (牌價估算, USD)</th>
       </tr>
     </ng-template>
     <ng-template #body let-r>

@@ -78,7 +78,7 @@ export class PublishStatusForm implements OnInit {
     const done = () => {
       this.saving.set(false);
       this.messages.add({ severity: 'success', summary: '已儲存', detail: request.description });
-      this.router.navigate(['/publish-statuses', request.pkid]);
+      void this.router.navigate(['/publish-statuses', request.pkid]);
     };
     const failed = () => this.saving.set(false); // error toast comes from httpErrorInterceptor
 
@@ -88,7 +88,7 @@ export class PublishStatusForm implements OnInit {
 
   protected cancel(): void {
     const id = this.id();
-    this.router.navigate(id !== undefined ? ['/publish-statuses', id] : ['/publish-statuses']);
+    void this.router.navigate(id !== undefined ? ['/publish-statuses', id] : ['/publish-statuses']);
   }
 }
 

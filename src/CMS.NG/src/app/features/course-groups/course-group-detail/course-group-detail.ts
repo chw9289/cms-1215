@@ -38,16 +38,16 @@ export class CourseGroupDetail implements OnInit {
   }
 
   protected back(): void {
-    this.router.navigate(['/course-groups']);
+    void this.router.navigate(['/course-groups']);
   }
 
   /** 查看課程 — Course list filtered by this record. */
   protected courses(): void {
-    this.router.navigate(['/courses'], { queryParams: { courseGroupPkid: +this.id() } });
+    void this.router.navigate(['/courses'], { queryParams: { courseGroupPkid: +this.id() } });
   }
 
   protected edit(): void {
-    this.router.navigate(['/course-groups', this.id(), 'edit']);
+    void this.router.navigate(['/course-groups', this.id(), 'edit']);
   }
 
   protected remove(): void {

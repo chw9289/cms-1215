@@ -12,12 +12,12 @@
   <p-table [value]="keys()" dataKey="pkid" [loading]="loading()">
     <ng-template #header>
       <tr>
-        <th>名稱</th>
-        <th style="width: 10rem">金鑰前綴</th>
-        <th style="width: 11rem">建立時間</th>
-        <th style="width: 11rem">最後使用時間</th>
-        <th style="width: 13rem">狀態</th>
-        <th class="col-actions">操作</th>
+        <th scope="col">名稱</th>
+        <th scope="col" style="width: 10rem">金鑰前綴</th>
+        <th scope="col" style="width: 11rem">建立時間</th>
+        <th scope="col" style="width: 11rem">最後使用時間</th>
+        <th scope="col" style="width: 13rem">狀態</th>
+        <th scope="col" class="col-actions">操作</th>
       </tr>
     </ng-template>
     <ng-template #body let-k>

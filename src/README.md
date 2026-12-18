@@ -54,18 +54,28 @@ Errors from both the API and the Angular app go to one daily file, `src/CMS.API/
 - Assigned users (`AppUserRole`, n-n) are edited with a multiselect and saved delete-then-reinsert in the same transaction as the role.
 - Delete removes the role's `AppUserRole` rows first.
 
+### Course sheet PDF — 課程管理 Course › 課程明細 › 下載 PDF
+
+- Design, library spike and decisions: `docs/designs/course-pdf-download.md`.
+- API: `GET /api/courses/{pkid}/pdf` (any signed-in user; any publish status; 404 unknown pkid) returns the 課程簡章 as `application/pdf`.
+- What customers see is decided in one place, `CourseSheet.From` (`Models/CourseSheet.cs`): title, official title, partner, 時數 / 定價 / 點數, the six content texts, the public link (QR code). `CourseSheetPdfRenderer` only ever gets a `CourseSheet`. To show another field, add it there and to `CourseSheetTests`.
+- Renderer: PDFsharp with the bundled Noto Sans TC (`src/CMS.API/Fonts`, embedded in the assembly, SIL OFL). Wrapping and page breaks are hand-written (PDFsharp draws single lines). A character the font lacks is drawn as □ and logged as a warning with the course pkid.
+- Public course link: `CourseLink.Show` (site address in `PublicSite:BaseUrl`) and Angular's `courseShowUrl` are two copies of one rule, pinned to the same example links in `CourseLinkTests` and `course-detail.spec.ts`.
+- Angular: `CourseService.downloadPdf`, 下載 PDF on `CourseDetail`; the file is named `<課程名稱>.pdf` by the browser side (`safeFileName`, `saveBlob` in `@core/utils/download`).
+
 ### Menu — 系統管理 Admin › 選單管理 Menu / 選單權限 Menu Auth
 
 - Schema + seed: `database/menu.sql` (`MenuGroup`, `MenuItem`, `AppRoleMenuItem`); safe to re-run. Spec: `spec/menu/menu.spec.md`; decision: `docs/adr/0001-menu-grants-are-ui-authorization.md`.
 - API: `GET /api/menu-groups/mine` (signed in: the caller's menu); Admin only: `GET|POST /api/menu-groups`, `PUT|DELETE /api/menu-groups/{pkid}`, `PUT /api/menu-groups/order`, `PUT /api/menu-groups/{pkid}/item-order`, `POST /api/menu-items`, `PUT|DELETE /api/menu-items/{pkid}`, `GET|PUT /api/app-roles/{pkid}/menu-items`.
 - Angular: `MenuService` (sidebar), `menuGuard` / `landingGuard` (`core/guards/menu.guard.ts`), pages `/menu-groups` (editor) and `/menu-authorizations` (grants), both Admin-only.
 
-### Token usage — 首頁 Home › Token 使用量 Token usage / 我的 API 金鑰 My API keys
+### Token usage — 首頁 Home › Token 使用量總覽 Token usage overview / Token 使用量 Token usage / 我的 API 金鑰 My API keys
 
-- Schema + price seed: `database/token-usage.sql` (`AppUserApiKey`, `ModelPrice`, `TokenUsage`, view `vTokenUsageDaily`); safe to re-run. Menu items in `database/menu.sql` (no grants: grant them to roles on 選單權限). Spec: `spec/token-usage/TokenUsage.md` (#26); decision: `docs/adr/0002-token-usage-session-reports-and-api-keys.md`. Usage by Agent type: spec `spec/custom/AgentTokenUsage/AgentTokenUsage.spec.md` (#28).
+- Schema + price seed: `database/token-usage.sql` (`AppUserApiKey`, `ModelPrice`, `TokenUsage`, view `vTokenUsageDaily`); safe to re-run. Menu items in `database/menu.sql` (no grants: grant them to roles on 選單權限). Spec: `spec/token-usage/TokenUsage.md` (#26); decision: `docs/adr/0002-token-usage-session-reports-and-api-keys.md`. Usage by Agent type: spec `spec/custom/AgentTokenUsage/AgentTokenUsage.spec.md` (#28). Dashboard: spec `spec/custom/TokenDashboard/TokenDashboard.spec.md` (#32), design record `docs/designs/token-usage-dashboard.md`.
 - Hook: `tools/token-report` (Node SessionEnd hook + `backfill.js`; setup in its README). Tests: `node --test "tools/token-report/*.test.js"`.
 - API:
   - `PUT /api/token-usage-reports/{sessionId}`: **API key only** (`X-Api-Key`, scheme `ApiKey`). Replaces the session's rows; cost from `ModelPrice` on each usage date. Each entry's optional `agentType` defaults to `main` (hooks from before #28). 400 validation, 401 bad or revoked key or inactive user, 409 session of another user.
   - `GET|POST /api/api-keys`, `DELETE /api/api-keys/{pkid}` (revoke): the caller's own keys; the full key only in the POST response; at most 10 active.
   - `GET /api/token-usages?from=&to=&userId=&project=&model=&agentType=&groupByAgent=`: daily rows + totals, summed over agent types unless `groupByAgent=true`; `userId` honoured for Admins only, everyone else gets their own rows. `GET /api/lookups/models`; `GET /api/lookups/agent-types` (Admins: everyone's; others: their own).
-- Angular: `/token-usages` (`TokenUsageList`; 代理 filter and 依代理分組 toggle), `/api-keys` (`ApiKeyList`).
+  - `GET /api/token-usages/dashboard?from=&to=&userId=&project=&model=`: Token 使用量總覽, same range and own-data rules as above. KPIs against the previous period of the same length (up to today), Cache net savings, month-end forecast (when the range includes today), daily series (top 5 + `__other`) with a 7-day average, breakdowns, a 365-day heatmap and five insight rules. Computed by `TokenDashboardCalculator` / `TokenInsights` (pure; today from `TimeProvider`, pinned in tests with `TestClock`); no new SQL.
+- Angular: `/token-dashboard` (`TokenDashboard`; filters in the URL as `preset` or `from`/`to`, charts with `chart.js`), `/token-usages` (`TokenUsageList`; 代理 filter and 依代理分組 toggle; takes filters from a URL once, then clears it), `/api-keys` (`ApiKeyList`). Links between pages show only when `MenuService.canOpen` allows the target.

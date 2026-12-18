@@ -198,15 +198,15 @@ export class CourseList implements OnInit {
   }
 
   protected add(): void {
-    this.router.navigate(['/courses/new']);
+    void this.router.navigate(['/courses/new']);
   }
 
   protected view(c: Course): void {
-    this.router.navigate(['/courses', c.pkid]);
+    void this.router.navigate(['/courses', c.pkid]);
   }
 
   protected edit(c: Course): void {
-    this.router.navigate(['/courses', c.pkid, 'edit']);
+    void this.router.navigate(['/courses', c.pkid, 'edit']);
   }
 
   protected isEditing(c: Course, field: InlineField): boolean {

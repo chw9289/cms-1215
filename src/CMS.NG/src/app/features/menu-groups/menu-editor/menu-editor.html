@@ -9,12 +9,12 @@
   <p-treetable [value]="nodes()" [loading]="loading()" dataKey="key" styleClass="menu-tree">
     <ng-template #header>
       <tr>
-        <th>名稱</th>
-        <th>路徑</th>
-        <th>圖示</th>
-        <th class="status-col">狀態</th>
-        <th class="order-col">排序</th>
-        <th class="actions-col"></th>
+        <th scope="col">名稱</th>
+        <th scope="col">路徑</th>
+        <th scope="col">圖示</th>
+        <th scope="col" class="status-col">狀態</th>
+        <th scope="col" class="order-col">排序</th>
+        <th scope="col" class="actions-col"></th>
       </tr>
     </ng-template>
     <ng-template #body let-rowNode let-row="rowData">

@@ -226,6 +226,34 @@ it('whenSettled() starts the load if the sign-in effect has not run yet, without
     expect(service.groups()).toEqual([adminGroup]);
   });
 
+  describe('canOpen()', () => {
+    it('opens only pages of the loaded menu, by their first URL segment', () => {
+      const service = create(fakeAuthUser({ roles: ['Editor'] }));
+      expect(service.canOpen('/courses')).toBeFalse(); // still loading
+
+      http.expectOne(MY_MENU_URL).flush(mine(menu));
+
+      expect(service.canOpen('/courses')).toBeTrue();
+      expect(service.canOpen('/courses/5/edit?tab=1')).toBeTrue();
+      expect(service.canOpen('/token-usages')).toBeFalse();
+    });
+
+    it('opens nothing when the menu failed to load', () => {
+      const service = create(fakeAuthUser({ roles: ['Editor'] }));
+      http.expectOne(MY_MENU_URL).flush('boom', { status: 500, statusText: 'Server Error' });
+
+      expect(service.canOpen('/courses')).toBeFalse();
+    });
+
+    it('opens every page for an Admin', () => {
+      const service = create(fakeAuthUser({ roles: ['Admin'] }));
+
+      expect(service.canOpen('/token-dashboard')).toBeTrue();
+      http.expectOne(MY_MENU_URL).flush(mine([]));
+      expect(service.canOpen('/token-dashboard')).toBeTrue();
+    });
+  });
+
   it('menuLabel() shows Chinese then English', () => {
     expect(menuLabel({ labelZh: '課程群組', labelEn: 'Course Group' })).toBe('課程群組 Course Group');
   });

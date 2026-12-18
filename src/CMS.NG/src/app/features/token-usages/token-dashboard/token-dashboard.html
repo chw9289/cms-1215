@@ -1,0 +1,234 @@
+<header class="page-header">
+  <div class="title">
+    <h1>Token 使用量總覽 Token usage overview</h1>
+    <span class="subtitle" data-testid="date-line">{{ dateLine() }}</span>
+  </div>
+</header>
+
+<section class="page-card">
+  <form class="filter-bar" (ngSubmit)="apply()">
+    <div class="form-field">
+      <label id="l-range">區間</label>
+      <p-selectbutton name="range" [ngModel]="filters.range" (ngModelChange)="onRangeChange($event)" [options]="rangeOptions"
+                      optionLabel="label" optionValue="value" [allowEmpty]="false" ariaLabelledBy="l-range" data-testid="range" />
+    </div>
+    @if (filters.range === 'custom') {
+      <div class="form-field" data-testid="custom-range">
+        <label for="f-from">日期</label>
+        <div class="range">
+          <p-datepicker inputId="f-from" name="from" [(ngModel)]="filters.from" dateFormat="yy-mm-dd" placeholder="起" appendTo="body" />
+          <span class="range-sep">～</span>
+          <p-datepicker inputId="f-to" name="to" [(ngModel)]="filters.to" dateFormat="yy-mm-dd" placeholder="迄" appendTo="body" />
+        </div>
+      </div>
+    }
+    @if (isAdmin) {
+      <div class="form-field" data-testid="user-filter">
+        <label for="f-userId">使用者</label>
+        <p-select inputId="f-userId" name="userId" [(ngModel)]="filters.userId" [options]="userOptions()"
+                  optionLabel="label" optionValue="userId" [filter]="userOptions().length >= 10" [showClear]="true"
+                  placeholder="全部" appendTo="body" styleClass="w-12" />
+      </div>
+    }
+    <div class="form-field">
+      <label for="f-project">專案</label>
+      <input pInputText id="f-project" name="project" [(ngModel)]="filters.project" placeholder="例：owner/repo" />
+    </div>
+    <div class="form-field">
+      <label for="f-model">模型</label>
+      <p-select inputId="f-model" name="model" [(ngModel)]="filters.model" [options]="models()"
+                optionLabel="model" optionValue="model" [showClear]="true" placeholder="全部" appendTo="body" styleClass="w-12" />
+    </div>
+    <div class="filter-actions">
+      <p-button label="查詢" icon="pi pi-search" type="submit" data-testid="apply-btn" />
+      @if (detailLink(); as link) {
+        <a class="detail-link" [routerLink]="link.path" [queryParams]="link.queryParams" data-testid="detail-link">看明細 →</a>
+      }
+    </div>
+  </form>
+</section>
+
+@if (loadFailed()) {
+  <section class="page-card load-error" data-testid="load-error">
+    <p>無法載入用量資料</p>
+    <p-button label="重試" icon="pi pi-refresh" severity="secondary" data-testid="retry-btn" (onClick)="retry()" />
+  </section>
+} @else if (!data()) {
+  <div data-testid="skeleton">
+    <section class="page-card kpi-band"><p-skeleton height="4.5rem" /><p-skeleton height="4.5rem" /><p-skeleton height="4.5rem" /><p-skeleton height="4.5rem" /></section>
+    <div class="main-row">
+      <section class="page-card"><p-skeleton height="18rem" /></section>
+      <section class="page-card"><p-skeleton height="18rem" /></section>
+    </div>
+  </div>
+} @else {
+  @let d = data()!;
+  @let k = d.kpis;
+  <div class="dashboard" [class.refetching]="loading()" [attr.aria-busy]="loading()" data-testid="dashboard">
+    @if (d.missingPriceModels.length) {
+      <p-message severity="warn" styleClass="missing-prices" data-testid="missing-prices">
+        以下模型沒有牌價，節省以 $0 計：{{ d.missingPriceModels.join('、') }}
+      </p-message>
+    }
+
+    <section class="page-card kpi-band" data-testid="kpis">
+      <div class="kpi hero">
+        <span class="kpi-label">Cache 淨節省 <span class="estimate">估算</span></span>
+        <span class="kpi-value" data-testid="kpi-savings">{{ fmt.usd(k.cacheSavingsUsd) }}</span>
+        <span class="kpi-note">
+          @if (k.cacheSavingsUsd < 0) { （cache 寫入成本高於節省） } @else { 沒有 cache 時約 {{ fmt.usd(k.noCacheCostUsd) }} }
+        </span>
+      </div>
+      <div class="kpi">
+        <span class="kpi-label">本期花費 <span class="estimate">估算</span></span>
+        <span class="kpi-value" data-testid="kpi-cost">{{ fmt.usd(k.costUsd) }}</span>
+        <span class="kpi-note">和上期同天數比 <span data-testid="kpi-cost-change">{{ fmt.change(k.costChangeRatio) }}</span></span>
+      </div>
+      <div class="kpi">
+        <span class="kpi-label">月底預測 <span class="estimate">估算</span></span>
+        @if (k.forecast; as f) {
+          <span class="kpi-value" data-testid="kpi-forecast">{{ fmt.usd(f.monthEndCostUsd) }}</span>
+          <span class="kpi-note">比上月 {{ fmt.usd(f.lastMonthCostUsd) }} {{ fmt.change(f.changeRatio) }}</span>
+        } @else {
+          <span class="kpi-value" data-testid="kpi-forecast">—</span>
+          <span class="kpi-note" data-testid="forecast-hint">選含今天的區間才會預測</span>
+        }
+      </div>
+      <div class="kpi">
+        <span class="kpi-label">Token 總量 / 命中率</span>
+        <span class="kpi-value" data-testid="kpi-tokens">{{ fmt.tokens(k.tokensIn + k.outputTokens) }}</span>
+        <span class="kpi-note">命中率 {{ fmt.percent(k.cacheHitRate) }}（{{ fmt.points(k.cacheHitRateDelta) }}）</span>
+      </div>
+    </section>
+
+    <div class="main-row">
+      <section class="page-card chart-card">
+        <div class="card-head">
+          <h2>每日花費 <span class="estimate">估算</span></h2>
+          <p-selectbutton [options]="dimensionOptions" [ngModel]="dimension()" (ngModelChange)="dimension.set($event)"
+                          optionLabel="label" optionValue="value" [allowEmpty]="false" size="small" data-testid="dimension" />
+        </div>
+        @if (isEmpty()) {
+          <div class="empty-state" data-testid="empty">
+            <p>這段期間沒有用量</p>
+            @if (canOpenApiKeys()) {
+              <p>到 <a routerLink="/api-keys" data-testid="api-keys-link">我的 API 金鑰</a> 建立金鑰並設定 hook，Claude Code 的用量就會出現在這裡。</p>
+            }
+          </div>
+        } @else {
+          <div class="chart-box" [class.clickable]="canOpenDetail()">
+            <p-chart type="bar" [data]="chartData()" [options]="chartOptions()" [ariaLabel]="chartSummary()" height="18rem" />
+          </div>
+          <button type="button" class="table-toggle" (click)="showTable.set(!showTable())" [attr.aria-expanded]="showTable()"
+                  data-testid="table-toggle">{{ showTable() ? '收合表格' : '以表格檢視' }}</button>
+          @if (showTable()) {
+            <p-table [value]="seriesTable()" [scrollable]="true" scrollHeight="20rem" size="small" data-testid="series-table">
+              <ng-template #header>
+                <tr>
+                  <th scope="col">日期</th>
+                  @for (key of seriesKeys(); track key) { <th scope="col" class="col-num">{{ keyLabel(key) }}</th> }
+                  <th scope="col" class="nowrap">明細</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-row>
+                <tr>
+                  <td class="nowrap">{{ row.date }}</td>
+                  @for (v of row.values; track $index) { <td class="col-num num">{{ fmt.usd(v) }}</td> }
+                  <td>
+                    @if (linkFor(row.index, null); as link) {
+                      <a [routerLink]="link.path" [queryParams]="link.queryParams">看明細</a>
+                    }
+                  </td>
+                </tr>
+              </ng-template>
+            </p-table>
+          }
+        }
+      </section>
+
+      <section class="page-card insights-card">
+        <h2>Insights</h2>
+        @if (d.insights.length) {
+          <ul class="insights" data-testid="insights">
+            @for (insight of d.insights; track insight.kind) {
+              <li class="insight" [class]="'insight ' + insight.severity" data-testid="insight">
+                <i [class]="severityIcon(insight.severity)" aria-hidden="true"></i>
+                <span class="severity">{{ severityLabel(insight.severity) }}</span>
+                @if (insightLink(insight); as link) {
+                  <a [routerLink]="link.path" [queryParams]="link.queryParams" data-testid="insight-link">{{ insight.message }}</a>
+                } @else {
+                  <span>{{ insight.message }}</span>
+                }
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="muted" data-testid="no-insights">這段期間沒有值得注意的事</p>
+        }
+      </section>
+    </div>
+
+    @if (!isEmpty()) {
+      <div class="breakdown-row" [class.with-users]="d.breakdowns.byUser">
+        <section class="page-card">
+          <h2>依代理類型 <span class="estimate">估算</span></h2>
+          <div class="donut-box">
+            <p-chart type="doughnut" [data]="donutData()" [options]="donutOptions" ariaLabel="依代理類型的花費佔比" height="14rem" />
+          </div>
+        </section>
+        <section class="page-card flush">
+          <h2 class="pad">依專案</h2>
+          <p-table [value]="d.breakdowns.byProject" size="small" [scrollable]="true" scrollHeight="16rem" data-testid="projects">
+            <ng-template #header>
+              <tr><th scope="col">專案</th><th scope="col" class="col-num">花費</th><th scope="col" class="col-num">Token</th><th scope="col" class="col-num">佔比</th></tr>
+            </ng-template>
+            <ng-template #body let-p>
+              <tr>
+                <td>{{ p.key }}</td><td class="col-num num">{{ fmt.usd(p.costUsd) }}</td>
+                <td class="col-num num">{{ fmt.tokens(p.tokens) }}</td><td class="col-num num">{{ fmt.percent(p.share) }}</td>
+              </tr>
+            </ng-template>
+          </p-table>
+        </section>
+        @if (d.breakdowns.byUser; as users) {
+          <section class="page-card flush" data-testid="users">
+            <h2 class="pad">人員排行</h2>
+            <p-table [value]="users" size="small" [scrollable]="true" scrollHeight="16rem">
+              <ng-template #header>
+                <tr><th scope="col">使用者</th><th scope="col" class="col-num">花費</th><th scope="col" class="col-num">佔比</th><th scope="col" class="col-num">命中率</th></tr>
+              </ng-template>
+              <ng-template #body let-u>
+                <tr>
+                  <td>{{ u.key }}</td><td class="col-num num">{{ fmt.usd(u.costUsd) }}</td>
+                  <td class="col-num num">{{ fmt.percent(u.share) }}</td><td class="col-num num">{{ fmt.percent(u.cacheHitRate) }}</td>
+                </tr>
+              </ng-template>
+            </p-table>
+          </section>
+        }
+      </div>
+    }
+
+    <section class="page-card">
+      <h2>近一年 <span class="muted">（不隨區間變動）</span></h2>
+      @let hm = heatmap();
+      <div class="heatmap-scroll" #heatmapScroll>
+        <div class="heatmap" role="grid" aria-label="近一年每日花費" #grid data-testid="heatmap">
+          @for (pad of hm.lead; track $index) { <span class="cell pad" aria-hidden="true"></span> }
+          @for (cell of hm.cells; track cell.date) {
+            <span class="cell" role="gridcell" [class]="'cell level-' + cell.level" [class.clickable]="canOpenDetail()"
+                  [attr.data-cell]="cell.index" [attr.aria-label]="cell.label" [attr.title]="cell.label"
+                  [attr.tabindex]="tabIndexOf(cell.index)" (focus)="focusedCell.set(cell.index)"
+                  (click)="open(dayLink(cell.date))" (keydown)="onHeatmapKey($event, cell.index, grid)"></span>
+          }
+        </div>
+      </div>
+      <div class="heatmap-legend" aria-hidden="true">
+        少 <span class="cell level-0"></span><span class="cell level-1"></span><span class="cell level-2"></span>
+        <span class="cell level-3"></span><span class="cell level-4"></span> 多
+      </div>
+    </section>
+  </div>
+}
+
+<p class="footnote">金額皆為牌價估算（依 Anthropic 公開價格計算），非實際帳單。</p>

@@ -3,6 +3,13 @@
 .filter-actions { display: flex; gap: 0.5rem; margin-left: auto; }
 
 .range { display: flex; align-items: center; gap: 0.5rem; }
+/* On a narrow page the date field may be no wider than the filter card, and the two date pickers
+   shrink to share it instead of running past the edge; wider pages keep their usual width. (#36) */
+.date-field { min-width: 0; max-width: 100%; }
+.range { min-width: 0; }
+.range > p-datepicker { flex: 0 1 auto; min-width: 0; }
+:host ::ng-deep .range .p-datepicker { width: 100%; }
+:host ::ng-deep .range .p-datepicker-input { min-width: 0; }
 .range-sep { color: #6b7280; }
 .range-error { color: #dc2626; margin: 0.75rem 0 0; }
 

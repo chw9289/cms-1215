@@ -51,6 +51,18 @@ sqlcmd -S .\SQLEXPRESS -d CMS -E -C -i database\menu.sql
 
 - `Microsoft.Data.SqlClient`: keep on 6.1.x (do not upgrade). 8.0.0 threw `PlatformNotSupportedException`
   at runtime on this machine.
+- `PDFsharp`: keep on exactly 6.2.4 (the project file pins it), the last MIT release. 6.5 and later are
+  AGPL-3.0 and throw `PdfSharpLicenseException` without a licence key.
+- `chart.js`: exactly 4.6.3 (`package.json` pins it), for PrimeNG `p-chart` on Token 使用量總覽. PrimeNG 20 loads
+  `chart.js/auto`, so stay on 4.x; check the dashboard's charts before moving the pin.
+
+## Course sheet PDF
+
+- `PublicSite:BaseUrl` (appsettings.json): the public website the PDF's QR code links to. Required; the API
+  refuses to start without a valid URL.
+- Fonts: `src/CMS.API/Fonts/NotoSansTC-{Regular,Bold}.ttf` (static TrueType instances from Google Fonts, SIL OFL,
+  about 7 MB each) are embedded in `CMS.API.dll`; nothing has to be installed on the server. PDFsharp needs
+  TrueType outlines: the CFF `.otf` builds of Noto do not work.
 
 ## Known issues / history
 
