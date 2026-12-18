@@ -57,11 +57,11 @@ export class AppUserDetail implements OnInit {
   }
 
   protected back(): void {
-    this.router.navigate(['/app-users']);
+    void this.router.navigate(['/app-users']);
   }
 
   protected edit(): void {
-    this.router.navigate(['/app-users', this.id(), 'edit']);
+    void this.router.navigate(['/app-users', this.id(), 'edit']);
   }
 
   protected remove(): void {

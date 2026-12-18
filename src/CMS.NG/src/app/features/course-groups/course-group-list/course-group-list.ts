@@ -102,20 +102,20 @@ export class CourseGroupList implements OnInit {
   }
 
   protected add(): void {
-    this.router.navigate(['/course-groups/new']);
+    void this.router.navigate(['/course-groups/new']);
   }
 
   protected view(g: CourseGroup): void {
-    this.router.navigate(['/course-groups', g.pkid]);
+    void this.router.navigate(['/course-groups', g.pkid]);
   }
 
   /** 查看課程 — Course list filtered by this row. */
   protected courses(x: { pkid: number }): void {
-    this.router.navigate(['/courses'], { queryParams: { courseGroupPkid: x.pkid } });
+    void this.router.navigate(['/courses'], { queryParams: { courseGroupPkid: x.pkid } });
   }
 
   protected edit(g: CourseGroup): void {
-    this.router.navigate(['/course-groups', g.pkid, 'edit']);
+    void this.router.navigate(['/course-groups', g.pkid, 'edit']);
   }
 
   protected remove(g: CourseGroup): void {

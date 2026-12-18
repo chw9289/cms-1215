@@ -99,7 +99,7 @@ export class AppRoleForm implements OnInit {
       // The save may have changed the signed-in user's own roles: reload the menu (it brings the current roles)
       // before navigating, so the sidebar and page guard follow at once.
       this.menu.reload();
-      this.router.navigate(['/app-roles', pkid]);
+      void this.router.navigate(['/app-roles', pkid]);
     };
     const failed = () => this.saving.set(false);
 
@@ -112,6 +112,6 @@ export class AppRoleForm implements OnInit {
 
   protected cancel(): void {
     const id = this.id();
-    this.router.navigate(id ? ['/app-roles', id] : ['/app-roles']);
+    void this.router.navigate(id ? ['/app-roles', id] : ['/app-roles']);
   }
 }

@@ -154,15 +154,15 @@ export class AppUserList implements OnInit {
   }
 
   protected add(): void {
-    this.router.navigate(['/app-users/new']);
+    void this.router.navigate(['/app-users/new']);
   }
 
   protected view(u: AppUser): void {
-    this.router.navigate(['/app-users', u.pkid]);
+    void this.router.navigate(['/app-users', u.pkid]);
   }
 
   protected edit(u: AppUser): void {
-    this.router.navigate(['/app-users', u.pkid, 'edit']);
+    void this.router.navigate(['/app-users', u.pkid, 'edit']);
   }
 
   protected remove(u: AppUser): void {

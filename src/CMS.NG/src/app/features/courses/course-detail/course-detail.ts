@@ -96,11 +96,11 @@ export class CourseDetail implements OnInit {
   }
 
   protected back(): void {
-    this.router.navigate(['/courses']);
+    void this.router.navigate(['/courses']);
   }
 
   protected edit(): void {
-    this.router.navigate(['/courses', this.id(), 'edit']);
+    void this.router.navigate(['/courses', this.id(), 'edit']);
   }
 
   /** 下載 PDF: the customer-ready course sheet, saved as `<課程名稱>.pdf` (no course code in the name). */

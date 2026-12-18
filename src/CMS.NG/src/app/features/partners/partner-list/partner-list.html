@@ -20,15 +20,15 @@
            (onPage)="onPage($event)" (onSort)="onSort($event)">
     <ng-template #header>
       <tr>
-        <th pSortableColumn="pkid" style="width: 7rem">主代碼 <p-sortIcon field="pkid" /></th>
-        <th pSortableColumn="name">廠商名稱 <p-sortIcon field="name" /></th>
-        <th pSortableColumn="appKey">關鍵字 <p-sortIcon field="appKey" /></th>
-        <th pSortableColumn="nameOnPartnerMenu">選單顯示名稱 <p-sortIcon field="nameOnPartnerMenu" /></th>
-        <th pSortableColumn="nameOnCourseDetailPage">課程頁顯示名稱 <p-sortIcon field="nameOnCourseDetailPage" /></th>
-        <th pSortableColumn="displayOrder" class="col-num" style="width: 8rem">顯示順序 <p-sortIcon field="displayOrder" /></th>
-        <th pSortableColumn="imageFilename">圖檔名稱 <p-sortIcon field="imageFilename" /></th>
-        <th class="col-num" style="width: 7rem">對應課程</th>
-        <th class="col-actions">操作</th>
+        <th scope="col" pSortableColumn="pkid" style="width: 7rem">主代碼 <p-sortIcon field="pkid" /></th>
+        <th scope="col" pSortableColumn="name">廠商名稱 <p-sortIcon field="name" /></th>
+        <th scope="col" pSortableColumn="appKey">關鍵字 <p-sortIcon field="appKey" /></th>
+        <th scope="col" pSortableColumn="nameOnPartnerMenu">選單顯示名稱 <p-sortIcon field="nameOnPartnerMenu" /></th>
+        <th scope="col" pSortableColumn="nameOnCourseDetailPage">課程頁顯示名稱 <p-sortIcon field="nameOnCourseDetailPage" /></th>
+        <th scope="col" pSortableColumn="displayOrder" class="col-num" style="width: 8rem">顯示順序 <p-sortIcon field="displayOrder" /></th>
+        <th scope="col" pSortableColumn="imageFilename">圖檔名稱 <p-sortIcon field="imageFilename" /></th>
+        <th scope="col" class="col-num" style="width: 7rem">對應課程</th>
+        <th scope="col" class="col-actions">操作</th>
       </tr>
     </ng-template>
     <ng-template #body let-p>
