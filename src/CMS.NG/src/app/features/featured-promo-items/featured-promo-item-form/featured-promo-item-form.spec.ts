@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { MessageService } from 'primeng/api';
 import { LookupService, PromotionLookup } from '@core/services/lookup.service';
 import { clickPButton, provideTestingDefaults } from '@core/testing/test-providers';
@@ -123,6 +123,23 @@ describe('FeaturedPromoItemForm', () => {
       component['search']({ originalEvent: new Event('input'), query: 'MSAI' });
 
       expect(lookups.promotions).toHaveBeenCalledOnceWith('MSAI');
+      expect(component['suggestions']()).toEqual([promo]);
+    });
+
+    it('a slower answer to an older lookup never replaces the newer suggestions', () => {
+      const replies: Subject<PromotionLookup[]>[] = [];
+      lookups.promotions.and.callFake(() => {
+        const reply = new Subject<PromotionLookup[]>();
+        replies.push(reply);
+        return reply;
+      });
+      const older = { ...promo, pkid: 5, promoCode: '240601_MS' };
+
+      component['search']({ originalEvent: new Event('input'), query: 'MS' }); // #1 (slow)
+      component['search']({ originalEvent: new Event('input'), query: 'MSAI' }); // #2 (fast)
+      replies[1].next([promo]);
+      replies[0].next([older, promo]);
+
       expect(component['suggestions']()).toEqual([promo]);
     });
 

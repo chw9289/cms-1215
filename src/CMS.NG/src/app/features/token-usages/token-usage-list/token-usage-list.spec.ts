@@ -2,7 +2,7 @@ import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { AuthService } from '@core/services/auth.service';
 import { LookupService } from '@core/services/lookup.service';
 import { MenuService } from '@core/services/menu.service';
@@ -310,6 +310,20 @@ describe('TokenUsageList', () => {
 
   it('leaves userId out of 看圖表 → for non-admins', async () => {
     await navigate('/token-usages?from=2026-12-01&to=2026-12-31&userId=dev1');
+    expect(el.querySelector('[data-testid="chart-link"]')!.getAttribute('href')).toBe('/token-dashboard?from=2026-12-01&to=2026-12-31');
+  });
+
+  it('keeps 看圖表 → on the range of the rows shown when a search is rejected (e.g. over 366 days)', async () => {
+    const harness = await navigate('/token-usages?from=2026-12-01&to=2026-12-31');
+    service.query.and.returnValue(throwError(() => new Error('400')));
+    const component = harness.routeDebugElement!.componentInstance as { filters: { from: Date; to: Date }; search(): void };
+    component.filters.from = new Date(2024, 0, 1);
+    component.filters.to = new Date(2026, 11, 31);
+
+    component.search();
+    harness.detectChanges();
+
+    expect(rows().length).toBe(result.rows.length);
     expect(el.querySelector('[data-testid="chart-link"]')!.getAttribute('href')).toBe('/token-dashboard?from=2026-12-01&to=2026-12-31');
   });
 

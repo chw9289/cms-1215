@@ -29,7 +29,7 @@ public class CourseGroupRepository(IDbConnectionFactory db) : ICourseGroupReposi
         if (!string.IsNullOrWhiteSpace(query.Keyword))
         {
             sql.Append(" AND g.Description LIKE @Keyword");
-            p.Add("Keyword", $"%{query.Keyword.Trim()}%");
+            p.Add("Keyword", SqlLike.Contains(query.Keyword));
         }
         sql.Append(OrderBy);
 

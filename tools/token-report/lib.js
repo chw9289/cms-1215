@@ -13,6 +13,10 @@ const REQUEST_TIMEOUT_MS = 15000;
 const MAIN_AGENT = 'main';
 const UNKNOWN_AGENT = 'unknown';
 const AGENT_TYPE_MAX = 100;
+// What PUT /api/token-usage-reports accepts (TokenUsageReportsController): one bad entry rejects the whole report.
+const MAX_ENTRIES = 100;
+const MAX_AGE_DAYS = 90;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 // ---------- reading the logs ----------
 
@@ -299,15 +303,50 @@ function appendError(sessionId, status, body) {
   fs.appendFileSync(errorsPath(), `${new Date().toISOString()}\t${sessionId}\t${status}\t${text}\n`);
 }
 
+/** 'yyyy-MM-dd' plus `days` (may be negative). */
+function addDays(date, days) {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+}
+
+/**
+ * Pure: the buckets the API will accept, so one long session never gets its whole report refused. Leaves out buckets
+ * dated more than 90 days before `today` (Taipei 'yyyy-MM-dd'), then keeps the most recent 100. Since a report
+ * replaces the session's stored rows, what is left out is lost; `dropped` counts it so the caller can log it.
+ * -> { usage (same order as given), dropped }
+ */
+function fitToApi(usage, today) {
+  const earliest = addDays(today, -MAX_AGE_DAYS);
+  const recent = usage.filter((b) => b.usageDate >= earliest);
+  const kept = new Set(
+    recent
+      .map((b, i) => ({ b, i }))
+      .sort((x, y) => (x.b.usageDate === y.b.usageDate ? x.i - y.i : x.b.usageDate > y.b.usageDate ? -1 : 1))
+      .slice(0, MAX_ENTRIES)
+      .map((x) => x.b),
+  );
+  const fitted = usage.filter((b) => kept.has(b));
+  return { usage: fitted, dropped: usage.length - fitted.length };
+}
+
+/** Today in Taipei, 'yyyy-MM-dd'. TOKEN_REPORT_TODAY overrides it, so tests do not depend on the calendar. */
+function taipeiToday() {
+  return process.env.TOKEN_REPORT_TODAY || taipeiDate(new Date().toISOString());
+}
+
 /**
  * Builds and sends one session.
  * -> 'sent' | 'empty' | 'rejected' (4xx, logged) | 'failed' (network / 5xx / other, retry later)
  */
 async function processSession(apiUrl, apiKey, { sessionId, transcriptPath, cwd }) {
   const report = buildReport(sessionId, transcriptPath, cwd);
-  if (report.usage.length === 0) return { outcome: 'empty', status: null, report };
+  const { usage, dropped } = fitToApi(report.usage, taipeiToday());
+  if (usage.length === 0) return { outcome: 'empty', status: null, report };
+  if (dropped > 0) {
+    appendError(sessionId, 'trimmed', `${dropped} of ${report.usage.length} usage entries left out: older than `
+      + `${MAX_AGE_DAYS} days or past the ${MAX_ENTRIES}-entry limit of one report; the rest are sent`);
+  }
   try {
-    const res = await sendReport(apiUrl, apiKey, sessionId, { project: report.project, usage: report.usage });
+    const res = await sendReport(apiUrl, apiKey, sessionId, { project: report.project, usage });
     if (res.status >= 200 && res.status < 300) return { outcome: 'sent', status: res.status, report };
     if (res.status >= 400 && res.status < 500) {
       appendError(sessionId, res.status, res.body);
@@ -328,6 +367,7 @@ module.exports = {
   normalizeRemote,
   projectFor,
   buildReport,
+  fitToApi,
   sendReport,
   claudeDir,
   reportHome,

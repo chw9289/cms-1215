@@ -115,6 +115,17 @@ public class PublishStatusesControllerTests : IDisposable
         Assert.Equal("草稿", (await _client.GetFromJsonAsync<PublishStatus>($"{Url}/1"))!.Description);
     }
 
+    [Fact]
+    public async Task Create_SamePkidCreatedByAnotherRequestAfterTheCheck_Returns409NotA500()
+    {
+        _factory.PublishStatuses.CreatedConcurrentlyBeforeNextCreate = new PublishStatus { Pkid = 42, Description = "First" };
+
+        var res = await _client.PostAsJsonAsync(Url, Request(42, "Second"));
+
+        Assert.Equal(HttpStatusCode.Conflict, res.StatusCode);
+        Assert.Equal("First", (await _client.GetFromJsonAsync<PublishStatus>($"{Url}/42"))!.Description);
+    }
+
     public static TheoryData<int?, string> InvalidRequests => new()
     {
         { null, "No pkid" },          // pkid required

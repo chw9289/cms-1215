@@ -141,6 +141,7 @@ public static class TokenUsageMessages
     public const string ProjectTooLong = "專案不可超過 200 個字。";
     public const string UsageRequired = "請提供至少一筆使用量。";
     public const string UsageTooMany = "使用量最多 100 筆。";
+    public const string UsageEntryRequired = "使用量不可為 null。";
     public const string UsageDateRequired = "請提供日期。";
     public const string ModelRequired = "請提供模型。";
     public const string ModelTooLong = "模型不可超過 100 個字。";

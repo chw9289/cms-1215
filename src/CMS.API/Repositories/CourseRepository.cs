@@ -53,7 +53,7 @@ public class CourseRepository(IDbConnectionFactory db) : ICourseRepository
                  AND (c.Title LIKE @Keyword OR c.OfficialTitle LIKE @Keyword OR c.CourseId LIKE @Keyword
                       OR c.ProdCourseId LIKE @Keyword OR c.FriendlyUrl LIKE @Keyword)
                 """);
-            p.Add("Keyword", $"%{query.Keyword.Trim()}%");
+            p.Add("Keyword", SqlLike.Contains(query.Keyword));
         }
         if (query.PartnerPkid is { } partner)
         {

@@ -31,7 +31,7 @@ public class AppRoleRepository(IDbConnectionFactory db) : IAppRoleRepository
         if (!string.IsNullOrWhiteSpace(query.Keyword))
         {
             sql.Append(" AND (r.RoleId LIKE @Keyword OR r.RoleName LIKE @Keyword)");
-            p.Add("Keyword", $"%{query.Keyword.Trim()}%");
+            p.Add("Keyword", SqlLike.Contains(query.Keyword));
         }
         if (query.PermissionLevelFrom.HasValue)
         {
@@ -148,7 +148,10 @@ public class AppRoleRepository(IDbConnectionFactory db) : IAppRoleRepository
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Select(userId => new { UserId = userId, RoleId = roleId })
             .ToList();
+        // A user deleted since the controller checked the ids fails FK_AppUserRole_AppUser: ReferenceMissingException,
+        // and disposing the caller's transaction rolls the whole write back.
         if (rows.Count > 0)
-            await conn.ExecuteAsync("INSERT INTO AppUserRole (UserId, RoleId) VALUES (@UserId, @RoleId)", rows, tx);
+            await SqlErrors.TranslateAsync(() =>
+                conn.ExecuteAsync("INSERT INTO AppUserRole (UserId, RoleId) VALUES (@UserId, @RoleId)", rows, tx));
     }
 }

@@ -84,6 +84,9 @@ Both live in `~/.claude/token-report/` (override with the `TOKEN_REPORT_HOME` en
 - `errors.log`: one tab-separated line per 4xx response (time, session id, status, response body
   truncated to 500 characters). These are not retried: fix the cause (e.g. revoked key, missing model
   price) and run `backfill.js`.
+  A line with status `trimmed` means a long session was cut down to what one report may hold before
+  sending: its usage dated more than 90 days ago, and anything past its 100 most recent usage entries
+  (date + model + agent type), are left out; the rest is stored as usual.
 
 ## Known limitations
 

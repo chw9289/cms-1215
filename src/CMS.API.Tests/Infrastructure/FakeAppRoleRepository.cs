@@ -71,8 +71,38 @@ public class FakeAppRoleRepository : IAppRoleRepository
             return Task.FromResult(_roles.Any(r => string.Equals(r.RoleId, roleId, StringComparison.OrdinalIgnoreCase)));
     }
 
+    /// <summary>Simulates another Admin acting after the controller's checks: runs once, at the start of the next
+    /// create or update (e.g. deleting a user the request names).</summary>
+    public Action? BeforeNextWrite { get; set; }
+
+    /// <summary>Whether a UserId exists; the factory wires it to the user fake (FK_AppUserRole_AppUser).</summary>
+    public Func<string, bool> UserExists { get; set; } = _ => true;
+
+    private void RunBeforeNextWrite()
+    {
+        var action = BeforeNextWrite;
+        BeforeNextWrite = null;
+        action?.Invoke();
+    }
+
+    /// <summary>Like SqlErrors.TranslateAsync on the AppUserRole insert failing with 547.</summary>
+    private void RequireUsersExist(IEnumerable<string> userIds)
+    {
+        if (userIds.Where(u => !string.IsNullOrWhiteSpace(u)).Any(u => !UserExists(u)))
+            throw new ReferenceMissingException(new InvalidOperationException("simulated 547"));
+    }
+
+    /// <summary>Whether a role with this RoleId exists (case-insensitive, like the default collation).</summary>
+    public bool RoleExists(string roleId)
+    {
+        lock (_lock)
+            return _roles.Any(r => string.Equals(r.RoleId, roleId, StringComparison.OrdinalIgnoreCase));
+    }
+
     public Task<int> CreateAsync(AppRoleRequest req)
     {
+        RunBeforeNextWrite();
+        RequireUsersExist(req.UserIds);
         lock (_lock)
         {
             var role = new AppRole
@@ -91,6 +121,8 @@ public class FakeAppRoleRepository : IAppRoleRepository
 
     public Task<GuardedWrite> UpdateAsync(AppRoleRequest req)
     {
+        RunBeforeNextWrite();
+        RequireUsersExist(req.UserIds);  // outside _lock: the user fake calls back into this one
         lock (_lock)
         {
             var r = _roles.FirstOrDefault(x => x.Pkid == req.Pkid);

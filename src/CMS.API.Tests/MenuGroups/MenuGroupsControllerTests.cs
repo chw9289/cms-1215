@@ -120,6 +120,8 @@ public class MenuGroupsControllerTests : IDisposable
     [Fact]
     public async Task Mine_RoleWithoutGrants_ReturnsEmptyMenu()
     {
+        await _factory.AppRoles.CreateAsync(new AppRoleRequest { RoleId = "Viewer", RoleName = "Viewer", PermissionLevel = 100 });
+
         Assert.Empty(await MineAsync("vic", "Viewer"));
     }
 

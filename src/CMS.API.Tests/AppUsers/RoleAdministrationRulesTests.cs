@@ -189,6 +189,53 @@ public class RoleAdministrationRulesTests : IDisposable
         Assert.False(await _factory.AppRoles.RoleIdExistsAsync("Viewer"));
     }
 
+    /// <summary>Another Admin deletes a role after the ids were checked: the AppUserRole FK fails, the write rolls
+    /// back, and the answer is the same 400 as when the role was already gone (it used to be a 500).</summary>
+    [Fact]
+    public async Task UserWithARoleDeletedAfterTheCheck_400_OnCreateAndUpdate()
+    {
+        _factory.AppUsers.BeforeNextWrite = () => _factory.AppRoles.DeleteAsync(EditorRolePkid).GetAwaiter().GetResult();
+        var create = await _client.PostAsJsonAsync("/api/app-users",
+            new { userId = "bob", userName = "Bob", isActive = true, roleIds = new[] { "User", "Editor" } });
+        Assert.False(await _factory.AppUsers.UserIdExistsAsync("bob"));
+
+        await _factory.AppRoles.CreateAsync(new AppRoleRequest { RoleId = "Editor", RoleName = "Editor", PermissionLevel = 50 });
+        var editorAgain = (await _factory.AppRoles.GetAllAsync()).Single(r => r.RoleId == "Editor").Pkid;
+        _factory.AppUsers.BeforeNextWrite = () => _factory.AppRoles.DeleteAsync(editorAgain).GetAwaiter().GetResult();
+        var update = await PutUserAsync(JennyPkid, "jenny", true, "User", "Editor");
+        Assert.Equal(["User"], (await _factory.AppUsers.GetByIdAsync(JennyPkid))!.RoleIds);
+
+        foreach (var res in new[] { create, update })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
+            var problem = await res.Content.ReadFromJsonAsync<ValidationProblemDetails>();
+            Assert.Equal(AppUserMessages.UnknownRoles(["Editor"]), problem!.Errors["RoleIds"].Single());
+        }
+    }
+
+    /// <summary>Another Admin deletes a user after the ids were checked: same 400 as an unknown user, nothing saved.</summary>
+    [Fact]
+    public async Task RoleWithAUserDeletedAfterTheCheck_400_OnCreateAndUpdate()
+    {
+        _factory.AppRoles.BeforeNextWrite = () => _factory.AppUsers.DeleteAsync(JennyPkid).GetAwaiter().GetResult();
+        var create = await _client.PostAsJsonAsync("/api/app-roles",
+            new { roleId = "Viewer", roleName = "Viewer", permissionLevel = 100, userIds = new[] { "helen", "jenny" } });
+        Assert.False(await _factory.AppRoles.RoleIdExistsAsync("Viewer"));
+
+        var bobPkid = await _factory.AppUsers.CreateAsync(
+            new AppUserRequest { UserId = "bob", UserName = "Bob", IsActive = true }, "hash");
+        _factory.AppRoles.BeforeNextWrite = () => _factory.AppUsers.DeleteAsync(bobPkid).GetAwaiter().GetResult();
+        var update = await PutRoleAsync(EditorRolePkid, "Editor", "helen", "bob");
+        Assert.Empty((await _factory.AppRoles.GetByIdAsync(EditorRolePkid))!.UserIds);
+
+        Assert.Equal(HttpStatusCode.BadRequest, create.StatusCode);
+        Assert.Equal(AppUserMessages.UnknownUsers(["jenny"]),
+            (await create.Content.ReadFromJsonAsync<ValidationProblemDetails>())!.Errors["UserIds"].Single());
+        Assert.Equal(HttpStatusCode.BadRequest, update.StatusCode);
+        Assert.Equal(AppUserMessages.UnknownUsers(["bob"]),
+            (await update.Content.ReadFromJsonAsync<ValidationProblemDetails>())!.Errors["UserIds"].Single());
+    }
+
     [Fact]
     public async Task RoleIdsCompareIgnoringCase()
     {

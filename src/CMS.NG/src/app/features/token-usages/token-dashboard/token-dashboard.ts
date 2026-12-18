@@ -130,8 +130,13 @@ export class TokenDashboard implements OnInit, AfterViewChecked, OnDestroy {
   protected readonly userOptions = computed(() => this.users().map((u) => ({ userId: u.userId, label: `${u.userId} ${u.userName}` })));
 
   protected filters: Filters = { range: 'month', from: null, to: null, userId: null, project: null, model: null };
-  /** The filters of the data on screen (or being loaded): links carry these, not the edited form. */
+  /**
+   * The filters of the data on screen: links carry these, not the edited form. Set when the answer arrives, so a
+   * refused query (e.g. a range over 366 days) leaves the links on the figures still shown.
+   */
   private readonly applied = signal<TokenDashboardQuery | null>(null);
+  /** The query last sent, answered or not: the date line shows it before the first answer. */
+  private readonly requested = signal<TokenDashboardQuery | null>(null);
   private pending?: Subscription;
 
   protected readonly canOpenDetail = computed(() => this.menu.canOpen(DETAIL_PATH));
@@ -140,7 +145,7 @@ export class TokenDashboard implements OnInit, AfterViewChecked, OnDestroy {
   /** 'from ~ to' before the first answer; then the period, the compared period and whether future days were cut. */
   protected readonly dateLine = computed(() => {
     const d = this.data();
-    const q = this.applied();
+    const q = this.requested();
     if (!d) return q ? `${q.from} ~ ${q.to}（台北日期）` : '';
     const future = d.to > d.effectiveTo ? '（未來日期不計）' : '';
     return `${d.from} ~ ${d.effectiveTo}（台北日期）${future}・與上期 ${d.prevFrom} ~ ${d.prevTo} 比較`;
@@ -279,8 +284,8 @@ export class TokenDashboard implements OnInit, AfterViewChecked, OnDestroy {
   protected onRangeChange(range: RangeChoice): void {
     this.filters.range = range;
     if (range === 'custom') {
-      // Start the custom dates from the range on screen.
-      const q = this.applied();
+      // Start the custom dates from the range on screen (or the one asked for when nothing is shown yet).
+      const q = this.applied() ?? this.requested();
       this.filters.from = parseIsoDate(q?.from);
       this.filters.to = parseIsoDate(q?.to);
       return;
@@ -341,11 +346,12 @@ export class TokenDashboard implements OnInit, AfterViewChecked, OnDestroy {
   private load(): void {
     const query = this.query();
     if (!query) return;
-    this.applied.set(query);
+    this.requested.set(query);
     this.loading.set(true);
     this.pending?.unsubscribe(); // a slower answer to an older query must not replace this one
     this.pending = this.service.get(query).subscribe({
       next: (result) => {
+        this.applied.set(query);
         this.data.set(result);
         this.loadFailed.set(false);
         this.loading.set(false);
