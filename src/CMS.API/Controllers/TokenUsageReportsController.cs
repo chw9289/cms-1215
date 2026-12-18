@@ -20,6 +20,12 @@ public partial class TokenUsageReportsController(ITokenUsageRepository repo, IAp
     public const int MaxEntries = 100;
     /// <summary>How far back a report may go, in days before today (Taipei).</summary>
     public const int MaxAgeDays = 90;
+    /// <summary>
+    /// The most any one token count of an entry may be (one day, model and agent type of one session): over 100 times
+    /// the largest real count seen, yet small enough that the totals the Token usage pages add up (bigint in SQL, long
+    /// in C#) would need close to a billion such rows to overflow, where one report could do it before.
+    /// </summary>
+    public const long MaxTokens = 10_000_000_000;
 
     [HttpPut("{sessionId}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -74,6 +80,7 @@ public partial class TokenUsageReportsController(ITokenUsageRepository repo, IAp
 
             long[] counts = [e.InputTokens, e.CacheWrite5mTokens, e.CacheWrite1hTokens, e.CacheReadTokens, e.OutputTokens];
             if (counts.Any(c => c < 0)) Error("tokens", TokenUsageMessages.NegativeTokens);
+            else if (counts.Any(c => c > MaxTokens)) Error("tokens", TokenUsageMessages.TooManyTokens);
             else if (counts.All(c => c == 0)) Error("tokens", TokenUsageMessages.AllZero);
             if (!valid) continue;
 

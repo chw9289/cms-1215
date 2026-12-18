@@ -79,7 +79,7 @@ Database schema: `database/token-usage.sql` (new).
   - `sessionId` (route): 1–64 characters, letters, digits, `-` and `_` only (Claude Code session ids are UUIDs).
   - `project`: required, at most 200 characters.
   - `usage`: 1–100 entries; no two entries with the same `usageDate` + `model`.
-  - Each token count ≥ 0; an entry can't have all five counts at 0.
+  - Each token count ≥ 0 and ≤ 10,000,000,000 (so no single report can push the totals the Token usage pages add up past `bigint`); an entry can't have all five counts at 0.
   - `usageDate`: not later than tomorrow (Taipei), not more than 90 days before today (Taipei).
   - `model`: at most 100 characters, and must have a `ModelPrice` row with `EffectiveFrom <= usageDate`. Message e.g. `模型 claude-x 於 2026-12-17 沒有設定價格`.
 - If any `TokenUsage` row for this `sessionId` belongs to a different user: 409, nothing changes.
