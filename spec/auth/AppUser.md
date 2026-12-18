@@ -134,7 +134,7 @@ Inbound navigation from the AppRole feature (modify AppRole detail):
 | `POST` | `/api/app-users` | Create; 409 on duplicate `UserId`; 400 on validation; **500 if default password is not configured** |
 | `PUT` | `/api/app-users` | Update (pkid from body); `UserId` and `PasswordHash` untouched; 404 if missing |
 | `DELETE` | `/api/app-users/{id}` | Delete user + its `AppUserRole` rows; 404 if missing |
-| `POST` | `/api/auth/reset-password` | **Special, Admin only** (`AuthPolicies.Admin`; 401 no token, 403 not Admin). Body `{ userId }` only. Resets `PasswordHash` to the SHA-256 of SysConfig `appConfig.defaultPassword` (read per request) and sets `PasswordUpdatedTime`. 204 with no body (no password / hash returned); 400 missing userId; 404 unknown user; 500 if default password not configured |
+| `POST` | `/api/auth/reset-password` | **Special, Admin only** (`AuthPolicies.Admin`; 401 no token, 403 not Admin). Body `{ userId }` only. Resets `PasswordHash` to a new hash of SysConfig `appConfig.defaultPassword` (read per request) and sets `PasswordUpdatedTime`. 204 with no body (no password / hash returned); 400 missing userId; 404 unknown user; 500 if default password not configured |
 
 No auth exceptions (no auth infrastructure in the API yet).
 
@@ -144,7 +144,21 @@ No auth exceptions (no auth infrastructure in the API yet).
 2. Parse `configValue` as a JSON object; read string property `defaultPassword`.
 3. Missing row / invalid JSON / missing or blank property → `500` ProblemDetails
    (`預設密碼未設定（SysConfig appConfig.defaultPassword）`); nothing is written.
-4. Hash: `SHA256(UTF-8 bytes)` → **lowercase hex** (64 chars) → stored in `PasswordHash`.
+4. Hash: `PasswordHasher` → stored in `PasswordHash` (see Password hashing below).
+
+### Password hashing
+
+Decision: `docs/adr/0003-salted-password-hashes-and-attempt-limits.md`.
+
+- Format: `pbkdf2-sha256$<iterations>$<salt base64>$<hash base64>`: PBKDF2-HMAC-SHA256 over the UTF-8 password,
+  600,000 iterations, a random 16-byte salt per hash, 32-byte hash. The same password never gives the same value.
+- Still accepted: the older unsalted SHA-256 hex (64 chars, any case). A successful login replaces it (and any hash with
+  fewer iterations) with the current format via `UpgradePasswordHashAsync`, only while the stored value is unchanged,
+  and leaves `PasswordUpdatedTime` alone, so no session ends. Users who never log in keep the old value.
+- Login checks an unknown UserId against a dummy hash, so the response time does not reveal whether it exists.
+- Login and change-password: at most `PasswordAttemptLimits:PermitLimit` (10) attempts per `WindowSeconds` (60),
+  per client IP for login and per signed-in user for change-password; past that 429, `Retry-After` in seconds and
+  `{ message: "嘗試次數過多，請 N 秒後再試 (Too many attempts.)" }`, and the password is not checked.
 
 The plain default password is never logged or returned.
 
@@ -189,7 +203,8 @@ public class AppRoleLookup { public int Pkid; public string RoleId; public strin
 
 Supporting pieces:
 - `ISysConfigRepository` / `SysConfigRepository` — `Task<string?> GetValueAsync(string configKey)` (Dapper).
-- `Services/DefaultPasswordHasher` — `ComputeHash(string)` (SHA-256 lowercase hex) and
+- `Services/PasswordHasher` (singleton) — `Hash(password)`, `Verify(stored, password)` → `Failed` / `Ok` / `OkNeedsRehash`.
+- `Services/DefaultPasswordHasher` — `GetDefaultPasswordHashAsync()` and
   `TryReadDefaultPassword(string? configJson, out string password)`.
 - Controller composes them; repository receives the ready hash (`CreateAsync(request, passwordHash)`,
   `SetPasswordAsync(userId, passwordHash)`, shared with change-password).
@@ -332,13 +347,16 @@ N/A
 - GetAll ordered by UserId, response JSON has no `passwordHash` property
 - Query by keyword / isActive / roleId / password-updated date range
 - GetById found (with RoleIds) / 404
-- Create 201 + Location; stored hash == SHA-256(default password) from fake SysConfig; `PasswordUpdatedTime` set;
+- Create 201 + Location; stored hash is the default password from fake SysConfig, in the salted format; `PasswordUpdatedTime` set;
   client-sent `passwordHash` ignored; duplicate UserId 409; blank / >200 fields 400; missing or malformed `appConfig` → 500 and nothing created
 - Update 204 + persisted, UserId unchanged, **PasswordHash unchanged**; 404; 400
-- Reset-password (`Auth/ResetPasswordTests`, real JWT): Admin 204, hash = SHA-256(SysConfig default), time updated, empty body; role matched ignoring case; non-Admin 403 and nothing changes; no token 401; 400; 404; 500; old `/api/app-users/{id}/reset-password` route gone
+- Reset-password (`Auth/ResetPasswordTests`, real JWT): Admin 204, stored password = SysConfig default, time updated, empty body; role matched ignoring case; non-Admin 403 and nothing changes; no token 401; 400; 404; 500; old `/api/app-users/{id}/reset-password` route gone
 - Delete 204 then 404; missing 404
 - `GET /api/lookups/app-roles` ordered by RoleId
-- `DefaultPasswordHasher` unit tests (known SHA-256 vector, JSON parsing edge cases)
+- `DefaultPasswordHasher` unit tests (JSON parsing edge cases); `Auth/PasswordHasherTests` (format, salt, PBKDF2
+  vector, old SHA-256 accepted, unknown formats refused)
+- `Auth/LegacyPasswordHashTests`: old hash signs in and is upgraded without changing `PasswordUpdatedTime`
+- `Auth/PasswordAttemptLimitTests`: 429 past the limit, per client for login, per user for change-password
 
 ### Frontend
 

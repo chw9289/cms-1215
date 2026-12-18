@@ -51,6 +51,10 @@ public class AppUsersController(IAppUserRepository repo, IAppRoleRepository role
         {
             return Conflict(new { message = AppUserMessages.UserIdExists(request.UserId) });
         }
+        catch (ReferenceMissingException)
+        {
+            return await RoleDeletedMeanwhileAsync(request);
+        }
         var created = await repo.GetByIdAsync(pkid);
         return CreatedAtAction(nameof(GetById), new { id = pkid }, created);
     }
@@ -62,7 +66,14 @@ public class AppUsersController(IAppUserRepository repo, IAppRoleRepository role
     {
         request.UserName = request.UserName.Trim();
         if (await UnknownRolesAsync(request.RoleIds) is { } unknown) return unknown;
-        return ToResult(await repo.UpdateAsync(request));
+        try
+        {
+            return ToResult(await repo.UpdateAsync(request));
+        }
+        catch (ReferenceMissingException)
+        {
+            return await RoleDeletedMeanwhileAsync(request);
+        }
     }
 
     [HttpDelete("{id:int}")]
@@ -74,8 +85,14 @@ public class AppUsersController(IAppUserRepository repo, IAppRoleRepository role
         GuardedWrite.Done => NoContent(),
         GuardedWrite.LastAdmin => Conflict(new { message = AppUserMessages.LastAdmin }),
         GuardedWrite.Busy => Conflict(new { message = AppUserMessages.Busy }),
+        GuardedWrite.InUse => Conflict(new { message = AppUserMessages.UserInUse }),
         _ => NotFound(),
     };
+
+    /// <summary>A role of the request was deleted after <see cref="UnknownRolesAsync"/> passed, so the write failed on
+    /// the FK and rolled back: answer as if the check had caught it (400 on RoleIds).</summary>
+    private async Task<ActionResult> RoleDeletedMeanwhileAsync(AppUserRequest request)
+        => await UnknownRolesAsync(request.RoleIds) ?? Conflict(new { message = AppUserMessages.Busy });
 
     private async Task<ActionResult?> UnknownRolesAsync(IEnumerable<string> roleIds)
     {

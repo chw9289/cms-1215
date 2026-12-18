@@ -4,7 +4,7 @@ import { MessageService } from 'primeng/api';
 import { AutoCompleteCompleteEvent, AutoCompleteModule, AutoCompleteSelectEvent } from 'primeng/autocomplete';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
-import { Observable } from 'rxjs';
+import { Observable, Subscription } from 'rxjs';
 import { LookupService, PromotionLookup } from '@core/services/lookup.service';
 import {
   FEATURED_PROMO_ITEM_MAX,
@@ -66,8 +66,11 @@ export class FeaturedPromoItemForm implements OnInit {
     });
   }
 
+  private pendingSearch?: Subscription;
+
   protected search(e: AutoCompleteCompleteEvent): void {
-    this.lookups.promotions(e.query).subscribe({
+    this.pendingSearch?.unsubscribe(); // a slower answer to an older lookup must not replace this one
+    this.pendingSearch = this.lookups.promotions(e.query).subscribe({
       next: (items) => this.suggestions.set(items),
       error: () => this.suggestions.set([]),
     });

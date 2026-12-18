@@ -234,3 +234,34 @@ test('addPending replaces by session id', () => {
   const a = lib.addPending([{ sessionId: 'x', transcriptPath: '1' }], { sessionId: 'x', transcriptPath: '2' });
   assert.deepEqual(a, [{ sessionId: 'x', transcriptPath: '2' }]);
 });
+
+// ---------- fitToApi: what PUT /api/token-usage-reports accepts ----------
+
+const bucket = (usageDate, model = 'claude-opus-5-5', agentType = 'main') => ({
+  usageDate, model, agentType, inputTokens: 1, cacheWrite5mTokens: 0, cacheWrite1hTokens: 0, cacheReadTokens: 0, outputTokens: 1,
+});
+
+test('fitToApi keeps a session that already fits as it is', () => {
+  const usage = [bucket('2026-12-17'), bucket('2026-12-18')];
+  assert.deepEqual(lib.fitToApi(usage, '2026-12-18'), { usage, dropped: 0 });
+});
+
+test('fitToApi leaves out buckets more than 90 days before today, keeps day 90', () => {
+  const usage = [bucket('2026-09-18'), bucket('2026-09-19'), bucket('2026-12-18')];
+  const r = lib.fitToApi(usage, '2026-12-18');
+  assert.deepEqual(r.usage.map((b) => b.usageDate), ['2026-09-19', '2026-12-18']);
+  assert.equal(r.dropped, 1);
+});
+
+test('fitToApi keeps the 100 most recent buckets, in their original order', () => {
+  // 60 days x 2 agent types = 120 buckets, oldest first (the order bucketsOf gives).
+  const usage = [];
+  for (let d = 59; d >= 0; d--) {
+    const date = new Date(Date.UTC(2026, 11, 18) - d * 86400000).toISOString().slice(0, 10);
+    usage.push(bucket(date, 'claude-opus-5-5', 'main'), bucket(date, 'claude-opus-5-5', 'Explore'));
+  }
+  const r = lib.fitToApi(usage, '2026-12-18');
+  assert.equal(r.usage.length, 100);
+  assert.equal(r.dropped, 20);
+  assert.deepEqual(r.usage, usage.slice(20)); // the 10 oldest days go, the order is kept
+});

@@ -350,6 +350,30 @@ describe('TokenDashboard', () => {
     expect(testId('kpi-cost')!.textContent).toContain('$187.40');
   });
 
+  it('shows the range asked for in the date line before the first answer', async () => {
+    service.get.and.returnValue(new Subject<TokenDashboardResult>());
+    await open('/token-dashboard?from=2026-11-01&to=2026-11-30');
+
+    expect(testId('date-line')!.textContent).toBe('2026-11-01 ~ 2026-11-30（台北日期）');
+  });
+
+  it('keeps 看明細 →, chart and heatmap links and 自訂 on the figures shown when a query is refused (e.g. over 366 days)', async () => {
+    await open('/token-dashboard?preset=month&project=cms');
+    service.get.and.returnValue(throwError(() => new Error('400')));
+
+    p()['onRangeChange']('custom');
+    p()['filters'].from = new Date(2024, 0, 1);
+    p()['filters'].project = 'shop';
+    p()['apply']();
+    harness.detectChanges();
+
+    expect(testId('detail-link')!.getAttribute('href')).toBe('/token-usages?from=2026-12-01&to=2026-12-17&project=cms');
+    expect(page.linkFor(1, null)!.queryParams).toEqual({ from: '2026-12-02', to: '2026-12-02', project: 'cms' });
+    expect(p()['dayLink']('2026-12-03').queryParams).toEqual({ from: '2026-12-03', to: '2026-12-03', project: 'cms' });
+    p()['onRangeChange']('custom');
+    expect(toIsoDate(p()['filters'].from)).toBe('2026-12-01');
+  });
+
   // ---- chart, links, insights ----
 
   describe('linkFor()', () => {

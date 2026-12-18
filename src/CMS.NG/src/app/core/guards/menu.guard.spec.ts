@@ -206,6 +206,19 @@ describe('menuGuard / landingGuard', () => {
     expect(result).toBeTrue();
     expect(toast).not.toHaveBeenCalled();
   });
+
+  it('stays quiet when the session is rejected while the menu loads (authInterceptor handles it)', async () => {
+    await setup(['User']);
+    const result = TestBed.runInInjectionContext(() =>
+      menuGuard({ data: {} } as ActivatedRouteSnapshot, { url: '/partners' } as RouterStateSnapshot),
+    );
+    // What authInterceptor does on the 401: sign out, then the menu call fails.
+    user.set(null);
+    http.expectOne(MY_MENU_URL).flush({ message: 'expired' }, { status: 401, statusText: 'Unauthorized' });
+
+    expect(await result).toBeFalse();
+    expect(toast).not.toHaveBeenCalled();
+  });
 });
 
 describe('roleLockedRoutes', () => {

@@ -61,14 +61,28 @@ public class FakePublishStatusRepository : IPublishStatusRepository
             return Task.FromResult(_rows.Any(s => s.Pkid == pkid));
     }
 
+    /// <summary>Set by a test: inserted just before the next create, as if another request created it after the
+    /// controller's ExistsAsync check (the race the primary key settles).</summary>
+    public PublishStatus? CreatedConcurrentlyBeforeNextCreate { get; set; }
+
     public Task CreateAsync(PublishStatusRequest r)
     {
         lock (_lock)
+        {
+            if (CreatedConcurrentlyBeforeNextCreate is { } other)
+            {
+                CreatedConcurrentlyBeforeNextCreate = null;
+                _rows.Add(other);
+            }
+            // PK_PublishingStatus: like SqlErrors.TranslateAsync on error 2627.
+            if (_rows.Any(s => s.Pkid == r.Pkid))
+                throw new DuplicateKeyException(new InvalidOperationException($"Duplicate pkid {r.Pkid}"));
             _rows.Add(new PublishStatus
             {
                 Pkid = (byte)r.Pkid!.Value, Description = r.Description,
                 IsDraft = r.IsDraft, IsPublished = r.IsPublished, IsDiscontinued = r.IsDiscontinued,
             });
+        }
         return Task.CompletedTask;
     }
 

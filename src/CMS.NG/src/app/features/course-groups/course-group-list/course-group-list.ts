@@ -1,6 +1,7 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { ConfirmationService, MessageService, SortEvent } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { DrawerModule } from 'primeng/drawer';
@@ -72,13 +73,16 @@ export class CourseGroupList implements OnInit {
     this.search();
   }
 
+  private pending?: Subscription;
+
   private load(closeDrawer: boolean): void {
     const query = normalize(this.filters);
     sessionState.set(FILTERS_KEY, query);
     this.appliedFilters.set(query);
     this.loading.set(true);
 
-    this.service.query(query).subscribe({
+    this.pending?.unsubscribe(); // a slower answer to an older search must not replace this one
+    this.pending = this.service.query(query).subscribe({
       next: (groups) => {
         this.courseGroups.set(groups);
         this.loading.set(false);

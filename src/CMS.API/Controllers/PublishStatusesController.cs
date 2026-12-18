@@ -31,10 +31,16 @@ public class PublishStatusesController(IPublishStatusRepository repo) : Controll
         var pkid = (byte)request.Pkid!.Value;
         request.Description = request.Description.Trim();
 
-        if (await repo.ExistsAsync(pkid))
-            return Conflict(new { message = $"主代碼 {pkid} 已存在" });
+        if (await repo.ExistsAsync(pkid)) return Conflict(new { message = PkidExists(pkid) });
 
-        await repo.CreateAsync(request);
+        try
+        {
+            await repo.CreateAsync(request);
+        }
+        catch (DuplicateKeyException)
+        {
+            return Conflict(new { message = PkidExists(pkid) }); // created by another request since the check
+        }
         var created = await repo.GetByIdAsync(pkid);
         return CreatedAtAction(nameof(GetById), new { id = (int)pkid }, created);
     }
@@ -57,6 +63,8 @@ public class PublishStatusesController(IPublishStatusRepository repo) : Controll
             _ => NotFound(),
         };
     }
+
+    private static string PkidExists(byte pkid) => $"主代碼 {pkid} 已存在";
 
     /// <summary>pkid is a tinyint; anything outside 0–255 cannot exist.</summary>
     private static bool TryGetKey(int id, out byte pkid)

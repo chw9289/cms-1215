@@ -28,7 +28,7 @@ public class ChangePasswordTests : IDisposable
     {
         _client = _factory.CreateClient();
         // Seed: admin@example.com (pkid 1), helen (pkid 2, active), jenny (pkid 3, inactive).
-        _factory.AppUsers.SetPasswordHash("helen", DefaultPasswordHasher.ComputeHash(CurrentPassword));
+        _factory.AppUsers.SetPasswordHash("helen", _factory.Hasher.Hash(CurrentPassword));
         _originalUpdatedTime = _factory.AppUsers.GetByIdAsync(HelenPkid).Result!.PasswordUpdatedTime;
     }
 
@@ -60,7 +60,7 @@ public class ChangePasswordTests : IDisposable
 
     private async Task AssertUnchangedAsync()
     {
-        Assert.Equal(DefaultPasswordHasher.ComputeHash(CurrentPassword), HelenHash);
+        Assert.True(_factory.HasPassword(HelenPkid, CurrentPassword));
         Assert.Equal(_originalUpdatedTime, (await _factory.AppUsers.GetByIdAsync(HelenPkid))!.PasswordUpdatedTime);
     }
 
@@ -83,9 +83,8 @@ public class ChangePasswordTests : IDisposable
         var res = await PostAsync(Body());
 
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
-        Assert.Equal(DefaultPasswordHasher.ComputeHash(NewPassword), HelenHash);
-        // SHA-256("N3w-Passw0rd"), independently of the helper used above.
-        Assert.Equal(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData("N3w-Passw0rd"u8)), HelenHash);
+        Assert.True(_factory.HasPassword(HelenPkid, NewPassword));
+        Assert.StartsWith("pbkdf2-sha256$", HelenHash); // salted, never the old unsalted SHA-256
         var updated = (await _factory.AppUsers.GetByIdAsync(HelenPkid))!.PasswordUpdatedTime;
         Assert.NotNull(updated);
         Assert.InRange(updated.Value, before, DateTime.UtcNow);
@@ -112,7 +111,6 @@ public class ChangePasswordTests : IDisposable
 
         var text = await res.Content.ReadAsStringAsync();
         Assert.DoesNotContain(HelenHash, text);
-        Assert.DoesNotContain(DefaultPasswordHasher.ComputeHash(NewPassword), text, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -165,13 +163,13 @@ public class ChangePasswordTests : IDisposable
     public async Task ChangePassword_WrongCurrentPassword_ChecksTheJwtUserNotABodyUserId()
     {
         // jenny's own password, with her userId in the body: still checked against helen (the token user).
-        _factory.AppUsers.SetPasswordHash("jenny", DefaultPasswordHasher.ComputeHash("Jenny!pw1"));
+        _factory.AppUsers.SetPasswordHash("jenny", _factory.Hasher.Hash("Jenny!pw1"));
 
         var res = await PostAsync(new { userId = "jenny", currentPassword = "Jenny!pw1", newPassword = NewPassword, confirmPassword = NewPassword });
 
         await AssertValidationErrorAsync(res, "CurrentPassword", AuthController.CurrentPasswordIncorrectMessage);
         await AssertUnchangedAsync();
-        Assert.Equal(DefaultPasswordHasher.ComputeHash("Jenny!pw1"), _factory.AppUsers.GetPasswordHash(3));
+        Assert.True(_factory.HasPassword(3, "Jenny!pw1"));
     }
 
     [Fact]
@@ -180,7 +178,7 @@ public class ChangePasswordTests : IDisposable
         var res = await PostAsync(new { userId = "jenny", pkid = 3, currentPassword = CurrentPassword, newPassword = NewPassword, confirmPassword = NewPassword });
 
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
-        Assert.Equal(DefaultPasswordHasher.ComputeHash(NewPassword), HelenHash);
+        Assert.True(_factory.HasPassword(HelenPkid, NewPassword));
         Assert.Equal("seed-hash-3", _factory.AppUsers.GetPasswordHash(3));
     }
 
@@ -226,7 +224,7 @@ public class ChangePasswordTests : IDisposable
         var res = await PostAsync(Body(next: newPassword));
 
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
-        Assert.Equal(DefaultPasswordHasher.ComputeHash(newPassword), HelenHash);
+        Assert.True(_factory.HasPassword(HelenPkid, newPassword));
     }
 
     [Theory]

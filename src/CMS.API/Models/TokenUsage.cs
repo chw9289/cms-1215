@@ -141,6 +141,7 @@ public static class TokenUsageMessages
     public const string ProjectTooLong = "專案不可超過 200 個字。";
     public const string UsageRequired = "請提供至少一筆使用量。";
     public const string UsageTooMany = "使用量最多 100 筆。";
+    public const string UsageEntryRequired = "使用量不可為 null。";
     public const string UsageDateRequired = "請提供日期。";
     public const string ModelRequired = "請提供模型。";
     public const string ModelTooLong = "模型不可超過 100 個字。";
@@ -149,6 +150,7 @@ public static class TokenUsageMessages
     public const string AgentTypeTooLong = "代理類型不可超過 100 個字。";
     public const string NegativeTokens = "Token 數不可小於 0。";
     public const string AllZero = "五種 Token 數不可全為 0。";
+    public const string TooManyTokens = "每種 Token 數不可超過 10,000,000,000。";
     public const string SessionOwnedByOther = "此工作階段已由其他使用者回報。";
     public const string FromRequired = "請提供起始日期。";
     public const string ToRequired = "請提供結束日期。";

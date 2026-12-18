@@ -11,7 +11,6 @@ namespace CMS.API.Tests.AppUsers;
 public class AppUsersControllerTests : IDisposable
 {
     private const string Url = "/api/app-users";
-    private static readonly string DefaultHash = DefaultPasswordHasher.ComputeHash(FakeSysConfigRepository.DefaultPassword);
 
     private readonly CmsApiFactory _factory = new();
     private readonly HttpClient _client;
@@ -165,8 +164,8 @@ public class AppUsersControllerTests : IDisposable
         Assert.NotNull(created.PasswordUpdatedTime);
         Assert.True(created.PasswordUpdatedTime >= before);
 
-        Assert.Equal(DefaultHash, _factory.AppUsers.GetPasswordHash(created.Pkid));
-        Assert.Equal(64, DefaultHash.Length);
+        Assert.True(_factory.HasPassword(created.Pkid, FakeSysConfigRepository.DefaultPassword));
+        Assert.StartsWith("pbkdf2-sha256$", _factory.AppUsers.GetPasswordHash(created.Pkid));
     }
 
     [Fact]
@@ -180,7 +179,7 @@ public class AppUsersControllerTests : IDisposable
 
         Assert.Equal(HttpStatusCode.Created, res.StatusCode);
         var created = await res.Content.ReadFromJsonAsync<AppUser>();
-        Assert.Equal(DefaultHash, _factory.AppUsers.GetPasswordHash(created!.Pkid));
+        Assert.True(_factory.HasPassword(created!.Pkid, FakeSysConfigRepository.DefaultPassword));
         Assert.NotEqual(new DateTime(2000, 1, 1), created.PasswordUpdatedTime);
     }
 
@@ -283,6 +282,32 @@ public class AppUsersControllerTests : IDisposable
     [Fact]
     public async Task Delete_Missing_Returns404()
         => Assert.Equal(HttpStatusCode.NotFound, (await _client.DeleteAsync($"{Url}/999")).StatusCode);
+
+    [Fact]
+    public async Task Delete_UserWithARevokedApiKey_Returns409AndKeepsTheUser()
+    {
+        var key = (await _factory.ApiKeys.CreateAsync("jenny", "laptop", "hash", "cms_abcd", 10))!;
+        await _factory.ApiKeys.RevokeAsync("jenny", key.Pkid);  // a revoked key keeps its row, so the FK still holds
+
+        var res = await _client.DeleteAsync($"{Url}/3");
+
+        Assert.Equal(HttpStatusCode.Conflict, res.StatusCode);
+        Assert.Equal(AppUserMessages.UserInUse, (await res.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("message").GetString());
+        Assert.Equal(HttpStatusCode.OK, (await _client.GetAsync($"{Url}/3")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Delete_UserWithTokenUsage_Returns409AndKeepsTheUser()
+    {
+        _factory.TokenUsage.Add("s1", "jenny", "p",
+            new TokenUsageRow { UsageDate = new DateOnly(2026, 12, 1), Model = "claude-opus-5-5", InputTokens = 7 });
+
+        var res = await _client.DeleteAsync($"{Url}/3");
+
+        Assert.Equal(HttpStatusCode.Conflict, res.StatusCode);
+        Assert.Equal(AppUserMessages.UserInUse, (await res.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("message").GetString());
+        Assert.Equal(HttpStatusCode.OK, (await _client.GetAsync($"{Url}/3")).StatusCode);
+    }
 
     // ---------- Lookup ----------
 

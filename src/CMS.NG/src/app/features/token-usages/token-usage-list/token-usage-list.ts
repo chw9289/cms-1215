@@ -90,7 +90,7 @@ export class TokenUsageList implements OnInit {
   /** Shown above the table: why 查詢 did nothing. */
   protected readonly rangeError = signal<string | null>(null);
 
-  /** The filters of the last search: 看圖表 → carries these to the dashboard. */
+  /** The filters of the last answered search (the rows on screen): 看圖表 → carries these to the dashboard. */
   private readonly searched = signal<TokenUsageQuery | null>(null);
 
   /** 看圖表 →: Token 使用量總覽 with the searched range and filters; null when the user may not open it. */
@@ -139,11 +139,11 @@ export class TokenUsageList implements OnInit {
 
     const query = toQuery(this.filters);
     sessionState.set(FILTERS_KEY, query);
-    this.searched.set(query);
     this.loading.set(true);
     this.pending?.unsubscribe(); // a slower answer to an older search must not replace this one
     this.pending = this.service.query(query).subscribe({
       next: (result) => {
+        this.searched.set(query); // only now: after a rejected search (e.g. 400) the link follows the rows on screen
         this.rows.set(result.rows);
         this.splitByAgent.set(query.groupByAgent);
         this.totals.set(result.totals);

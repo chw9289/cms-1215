@@ -44,6 +44,10 @@ public class AppRolesController(IAppRoleRepository repo, IAppUserRepository user
         {
             return Conflict(new { message = AppUserMessages.RoleIdExists(request.RoleId) });
         }
+        catch (ReferenceMissingException)
+        {
+            return await UserDeletedMeanwhileAsync(request);
+        }
         var created = await repo.GetByIdAsync(pkid);
         return CreatedAtAction(nameof(GetById), new { id = pkid }, created);
     }
@@ -52,8 +56,17 @@ public class AppRolesController(IAppRoleRepository repo, IAppUserRepository user
     public async Task<IActionResult> Update([FromBody] AppRoleRequest request)
     {
         if (await UnknownUsersAsync(request.UserIds) is { } unknown) return unknown;
-        // The repository refuses, atomically, leaving the Admin role with no active user.
-        return await repo.UpdateAsync(request) switch
+        GuardedWrite result;
+        try
+        {
+            // The repository refuses, atomically, leaving the Admin role with no active user.
+            result = await repo.UpdateAsync(request);
+        }
+        catch (ReferenceMissingException)
+        {
+            return await UserDeletedMeanwhileAsync(request);
+        }
+        return result switch
         {
             GuardedWrite.Done => NoContent(),
             GuardedWrite.LastAdmin => Conflict(new { message = AppUserMessages.LastAdmin }),
@@ -75,6 +88,11 @@ public class AppRolesController(IAppRoleRepository repo, IAppUserRepository user
 
     private static bool IsAdminRole(string roleId)
         => string.Equals(roleId, AuthPolicies.AdminRole, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>A user of the request was deleted after <see cref="UnknownUsersAsync"/> passed, so the write failed on
+    /// the FK and rolled back: answer as if the check had caught it (400 on UserIds).</summary>
+    private async Task<ActionResult> UserDeletedMeanwhileAsync(AppRoleRequest request)
+        => await UnknownUsersAsync(request.UserIds) ?? Conflict(new { message = AppUserMessages.Busy });
 
     private async Task<ActionResult?> UnknownUsersAsync(IEnumerable<string> userIds)
     {

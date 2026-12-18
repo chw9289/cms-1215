@@ -9,6 +9,8 @@ namespace CMS.API.Repositories;
 
 public class AppUserRepository(IDbConnectionFactory db) : IAppUserRepository
 {
+    private const int ForeignKeyViolation = 547;
+
     // PasswordHash is deliberately never selected.
     private const string SelectSql = """
         SELECT u.pkid AS Pkid, u.UserId, u.UserName, u.IsActive, u.PasswordUpdatedTime,
@@ -32,7 +34,7 @@ public class AppUserRepository(IDbConnectionFactory db) : IAppUserRepository
         if (!string.IsNullOrWhiteSpace(query.Keyword))
         {
             sql.Append(" AND (u.UserId LIKE @Keyword OR u.UserName LIKE @Keyword)");
-            p.Add("Keyword", $"%{query.Keyword.Trim()}%");
+            p.Add("Keyword", SqlLike.Contains(query.Keyword));
         }
         if (query.IsActive.HasValue)
         {
@@ -150,6 +152,14 @@ public class AppUserRepository(IDbConnectionFactory db) : IAppUserRepository
             new { userId, passwordHash }) > 0;
     }
 
+    public async Task UpgradePasswordHashAsync(string userId, string currentHash, string newHash)
+    {
+        using var conn = db.CreateConnection();
+        await conn.ExecuteAsync(
+            "UPDATE AppUser SET PasswordHash = @newHash WHERE UserId = @userId AND PasswordHash = @currentHash",
+            new { userId, currentHash, newHash });
+    }
+
     public async Task<GuardedWrite> DeleteAsync(int pkid)
     {
         using var conn = db.CreateConnection();
@@ -163,7 +173,15 @@ public class AppUserRepository(IDbConnectionFactory db) : IAppUserRepository
         var adminsBefore = await AdminGuard.CountActiveAdminsAsync(conn, tx);
 
         await conn.ExecuteAsync("DELETE FROM AppUserRole WHERE UserId = @userId", new { userId }, tx);
-        await conn.ExecuteAsync("DELETE FROM AppUser WHERE pkid = @pkid", new { pkid }, tx);
+        try
+        {
+            await conn.ExecuteAsync("DELETE FROM AppUser WHERE pkid = @pkid", new { pkid }, tx);
+        }
+        catch (SqlException ex) when (ex.Number == ForeignKeyViolation)
+        {
+            // Still referenced by AppUserApiKey (revoked keys stay) or TokenUsage, whose FKs do not cascade.
+            return GuardedWrite.InUse; // disposing tx rolls back, the role links included
+        }
         if (AdminGuard.LeftNoAdmin(adminsBefore, await AdminGuard.CountActiveAdminsAsync(conn, tx)))
         {
             tx.Rollback();
@@ -205,7 +223,10 @@ public class AppUserRepository(IDbConnectionFactory db) : IAppUserRepository
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Select(roleId => new { UserId = userId, RoleId = roleId })
             .ToList();
+        // A role deleted since the controller checked the ids fails FK_AppUserRole_AppRole: ReferenceMissingException,
+        // and disposing the caller's transaction rolls the whole write back.
         if (rows.Count > 0)
-            await conn.ExecuteAsync("INSERT INTO AppUserRole (UserId, RoleId) VALUES (@UserId, @RoleId)", rows, tx);
+            await SqlErrors.TranslateAsync(() =>
+                conn.ExecuteAsync("INSERT INTO AppUserRole (UserId, RoleId) VALUES (@UserId, @RoleId)", rows, tx));
     }
 }

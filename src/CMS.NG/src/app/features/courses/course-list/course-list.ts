@@ -2,7 +2,7 @@ import { Component, Injector, OnInit, afterNextRender, computed, inject, signal 
 import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Observable, catchError, forkJoin, of, switchMap } from 'rxjs';
+import { Observable, catchError, forkJoin, of, switchMap, Subscription } from 'rxjs';
 import { ConfirmationService, MessageService, SortEvent } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -97,6 +97,11 @@ export class CourseList implements OnInit {
   protected readonly editing = signal<CellEdit | null>(null);
   /** Rows with a save in flight — not editable until it finishes, so saves never overlap. */
   protected readonly savingRows = signal<ReadonlySet<number>>(new Set());
+  /**
+   * The change each save in flight shows until it settles. A search can read the row before the save commits, so its
+   * answer gets these laid over it instead of bringing the old value back.
+   */
+  private readonly unsaved = new Map<number, Partial<Course>>();
 
   protected readonly partners = signal<PartnerLookup[]>([]);
   protected readonly courseGroups = signal<CourseGroupLookup[]>([]);
@@ -167,16 +172,21 @@ export class CourseList implements OnInit {
     this.search();
   }
 
+  private pending?: Subscription;
+
   private load(closeDrawer: boolean): void {
     const query = toQuery(this.filters);
     sessionState.set(FILTERS_KEY, query);
     this.appliedFilters.set(query);
     this.loading.set(true);
 
-    this.service.query(query).subscribe({
+    this.pending?.unsubscribe(); // a slower answer to an older search must not replace this one
+    this.pending = this.service.query(query).subscribe({
       next: (courses) => {
-        this.editing.set(null);
-        this.courses.set(courses);
+        this.courses.set(courses.map((c) => this.withUnsaved(c)));
+        // An open edit (and its draft) stays while its row is still listed.
+        const e = this.editing();
+        if (e && !courses.some((c) => c.pkid === e.pkid)) this.editing.set(null);
         this.loading.set(false);
         if (closeDrawer) this.filterVisible.set(false);
       },
@@ -265,11 +275,14 @@ export class CourseList implements OnInit {
     const value = fromDraft(e.field, e.draft);
     if (value === row[e.field]) return; // unchanged — no request
 
-    const updated: Course = { ...row, [e.field]: value };
+    const change: Partial<Course> = { [e.field]: value };
+    const undo: Partial<Course> = { [e.field]: row[e.field] };
     if (e.field === 'publishStatusPkid') {
-      updated.publishStatus = this.publishStatuses().find((s) => s.pkid === value) ?? row.publishStatus;
+      change.publishStatus = this.publishStatuses().find((s) => s.pkid === value) ?? row.publishStatus;
+      undo.publishStatus = row.publishStatus;
     }
-    this.replaceRow(updated);
+    this.unsaved.set(row.pkid, change);
+    this.patchRow(row.pkid, change);
     this.setSaving(row.pkid, true);
 
     // PUT replaces every column and the N-N links, which list rows do not carry: merge into the full record.
@@ -278,20 +291,28 @@ export class CourseList implements OnInit {
       .pipe(switchMap((full) => this.service.update(toRequest({ ...full, [e.field]: value }))))
       .subscribe({
         next: () => {
+          this.unsaved.delete(row.pkid);
           this.setSaving(row.pkid, false);
           this.messages.add({
             severity: 'success', summary: '已儲存', detail: `${row.courseId} ${INLINE_FIELDS[e.field].label}`, life: 2000,
           });
         },
         error: () => {
+          this.unsaved.delete(row.pkid);
           this.setSaving(row.pkid, false);
-          this.replaceRow(row);
+          // Only this field goes back: other columns may come from a search that answered meanwhile.
+          this.patchRow(row.pkid, undo);
         },
       });
   }
 
-  private replaceRow(row: Course): void {
-    this.courses.update((list) => list.map((c) => (c.pkid === row.pkid ? row : c)));
+  private patchRow(pkid: number, change: Partial<Course>): void {
+    this.courses.update((list) => list.map((c) => (c.pkid === pkid ? { ...c, ...change } : c)));
+  }
+
+  private withUnsaved(c: Course): Course {
+    const change = this.unsaved.get(c.pkid);
+    return change ? { ...c, ...change } : c;
   }
 
   private setSaving(pkid: number, saving: boolean): void {

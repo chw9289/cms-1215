@@ -62,6 +62,9 @@ Where this file and that one differ, this file reflects the actual code.
     role claims are the user's current roles, so role changes apply at once.
   - Change-password therefore returns a new `LoginResponse` for the current tab.
 - Passwords:
+  - Hash and check only through `PasswordHasher` (salted PBKDF2; old SHA-256 values still verify and are upgraded
+    on login): never compare stored hashes, they differ on every hash. Tests: `factory.Hasher`, `factory.HasPassword`.
+  - Endpoints that check a password take `[EnableRateLimiting(PasswordAttemptLimits.Policy)]` (429 past the limit).
   - Complexity lives in `PasswordPolicy` (API) and `isPasswordComplex` (Angular); keep them in step.
   - An Admin cannot reset their own password (400; the form hides the button): they use 變更密碼.
 - Admin guard: at least one active user must keep the `Admin` role.

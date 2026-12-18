@@ -64,6 +64,14 @@ sqlcmd -S .\SQLEXPRESS -d CMS -E -C -i database\menu.sql
   about 7 MB each) are embedded in `CMS.API.dll`; nothing has to be installed on the server. PDFsharp needs
   TrueType outlines: the CFF `.otf` builds of Noto do not work.
 
+## Password attempts
+
+- `PasswordAttemptLimits:PermitLimit` / `WindowSeconds` (appsettings.json, default 10 per 60 s): login attempts per
+  client IP and change-password attempts per user; past that the API answers 429. Kept in memory per API process, so
+  a restart clears them and several instances each count their own.
+- Behind a reverse proxy, set up forwarded headers first: otherwise every client has the proxy's IP and shares one
+  login limit. IIS in-process hosting already passes the client IP.
+
 ## Known issues / history
 
 - `tsconfig.json` needs `baseUrl: "./"` for the esbuild builder to resolve the `@env/@core/@features` path aliases.

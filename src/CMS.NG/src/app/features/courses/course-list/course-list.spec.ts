@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { Confirmation, ConfirmationService } from 'primeng/api';
 import { Table } from 'primeng/table';
 import { LookupService } from '@core/services/lookup.service';
@@ -218,6 +218,24 @@ describe('CourseList', () => {
 
       expect(service.query).toHaveBeenCalledOnceWith(EMPTY);
       expect(JSON.parse(sessionStorage.getItem(FILTERS_KEY)!)).toEqual(EMPTY);
+    });
+
+    it('a slower answer to an older search never replaces the newer one', async () => {
+      await create();
+      const replies: Subject<Course[]>[] = [];
+      service.query.and.callFake(() => {
+        const reply = new Subject<Course[]>();
+        replies.push(reply);
+        return reply;
+      });
+
+      fixture.componentInstance['search'](); // #1 (slow)
+      fixture.componentInstance['search'](); // #2 (fast)
+      replies[1].next(courses);
+      replies[0].next([courses[0]]);
+      fixture.detectChanges();
+
+      expect(el.querySelectorAll('[data-testid="course-row"]').length).toBe(courses.length);
     });
 
     it('persists sort and page changes', async () => {
@@ -560,6 +578,98 @@ describe('CourseList', () => {
 
       expect(service.update).not.toHaveBeenCalled();
       expect(cell('title').textContent).toContain('Azure 雲端基礎');
+    });
+
+    describe('when a search answers during an edit or a save (#14)', () => {
+      let replies: Subject<Course[]>[];
+      let saved: Subject<void>;
+
+      beforeEach(() => {
+        replies = [];
+        service.query.and.callFake(() => {
+          const reply = new Subject<Course[]>();
+          replies.push(reply);
+          return reply;
+        });
+        saved = new Subject<void>();
+        service.update.and.returnValue(saved);
+      });
+
+      async function search(): Promise<void> {
+        (fixture.componentInstance as unknown as { search: () => void }).search();
+        fixture.detectChanges();
+      }
+
+      async function answer(list: Course[]): Promise<void> {
+        replies[replies.length - 1].next(list);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+      }
+
+      /** The rows as the server had them before the save committed, with another column changed meanwhile. */
+      const readBeforeTheSave = () => [{ ...courses[0], title: '別人改的標題' }, courses[1]];
+
+      it('a search read before the save committed does not bring the old value back', async () => {
+        await dblclick('listPrice');
+        await typeAndBlur('listPrice', '12000');
+        await search();
+        await answer(readBeforeTheSave());
+
+        expect(cell('listPrice').textContent).toContain('12,000');
+        expect(cell('title').textContent).toContain('別人改的標題');
+
+        saved.next();
+        saved.complete();
+        fixture.detectChanges();
+        expect(cell('listPrice').textContent).toContain('12,000');
+      });
+
+      it('a failed save puts back only its own field, keeping what the search brought', async () => {
+        await dblclick('listPrice');
+        await typeAndBlur('listPrice', '12000');
+        await search();
+        await answer(readBeforeTheSave());
+
+        saved.error(new Error('400'));
+        fixture.detectChanges();
+
+        expect(cell('listPrice').textContent).toContain('9,000');
+        expect(cell('title').textContent).toContain('別人改的標題');
+      });
+
+      it('after the save settles, the next search shows the server value again', async () => {
+        await dblclick('listPrice');
+        await typeAndBlur('listPrice', '12000');
+        saved.next();
+        saved.complete();
+        await search();
+        await answer([{ ...courses[0], listPrice: 15000 }, courses[1]]);
+
+        expect(cell('listPrice').textContent).toContain('15,000');
+      });
+
+      it('an edit opened while a search loads keeps its draft when the answer arrives, and saves it', async () => {
+        await search();
+        await dblclick('title');
+        input('title').value = '打到一半';
+        input('title').dispatchEvent(new Event('input'));
+        await answer(courses);
+
+        expect(editor('title')).not.toBeNull();
+        expect(input('title').value).toBe('打到一半');
+
+        await typeAndBlur('title', '打到一半的新名稱');
+        expect(service.update.calls.mostRecent().args[0].title).toBe('打到一半的新名稱');
+      });
+
+      it('closes the edit when the search no longer lists its row', async () => {
+        await dblclick('title', 0);
+        await search();
+        await answer([courses[1]]);
+
+        expect(comp().editing()).toBeNull();
+      });
     });
   });
 });
