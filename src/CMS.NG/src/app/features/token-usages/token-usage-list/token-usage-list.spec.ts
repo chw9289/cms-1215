@@ -318,4 +318,45 @@ describe('TokenUsageList', () => {
     await navigate('/token-usages');
     expect(el.querySelector('[data-testid="chart-link"]')).toBeNull();
   });
+
+  describe('date range on a narrow screen (#36)', () => {
+    /** Renders the page at the given width with real layout (global styles load in tests too). */
+    async function createAt(width: number): Promise<void> {
+      await create(false);
+      el.style.display = 'block';
+      el.style.width = `${width}px`;
+      document.body.appendChild(el);
+    }
+
+    afterEach(() => el.remove());
+
+    const box = (selector: string) => el.querySelector<HTMLElement>(selector)!.getBoundingClientRect();
+
+    it('keeps both date fields inside a phone-width page (330px of content)', async () => {
+      await createAt(330);
+
+      const page = el.getBoundingClientRect();
+      for (const id of ['f-from', 'f-to']) {
+        const input = box(`#${id}`);
+        expect(input.left).withContext(id).toBeGreaterThanOrEqual(page.left);
+        expect(input.right).withContext(id).toBeLessThanOrEqual(page.right);
+        expect(input.width).withContext(`${id} still wide enough to type a date`).toBeGreaterThanOrEqual(100);
+      }
+    });
+
+    // The usual width depends on the font (Windows and Linux differ), so compare widths instead of fixing a number.
+    it('keeps 起 ～ 迄 on one row at their usual width on a wide page', async () => {
+      await createAt(1100);
+
+      const from = box('#f-from');
+      const to = box('#f-to');
+      expect(Math.round(to.top)).toBe(Math.round(from.top));
+
+      el.style.width = '4000px';
+      expect(box('#f-to').width).withContext('not stretched by more room').toBeCloseTo(to.width, 0);
+
+      el.style.width = '330px';
+      expect(to.width).withContext('wider than when shrunk on a phone').toBeGreaterThan(box('#f-to').width);
+    });
+  });
 });

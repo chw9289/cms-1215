@@ -12,7 +12,7 @@
 
 <section class="page-card">
   <form class="filter-bar" (ngSubmit)="search()">
-    <div class="form-field">
+    <div class="form-field date-field">
       <label for="f-from">日期</label>
       <div class="range">
         <p-datepicker inputId="f-from" name="from" [(ngModel)]="filters.from" dateFormat="yy-mm-dd" placeholder="起" appendTo="body" />
