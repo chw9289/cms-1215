@@ -1,4 +1,4 @@
-import { addDays, addYears, parseIsoDate, startOfWeek, toIsoDate, today } from './date.util';
+import { addDays, addYears, parseIsoDate, parseIsoDateExact, startOfWeek, taipeiToday, toIsoDate, today } from './date.util';
 
 describe('date.util', () => {
   it('toIsoDate() uses local components (no UTC shift at local midnight)', () => {
@@ -40,5 +40,14 @@ describe('date.util', () => {
     expect(toIsoDate(startOfWeek(new Date(2026, 2, 19)))).toBe('2026-03-16'); // Thursday
     expect(toIsoDate(startOfWeek(new Date(2026, 2, 22)))).toBe('2026-03-16'); // Sunday → previous Monday
     expect(toIsoDate(startOfWeek(new Date(2026, 0, 1)))).toBe('2025-12-29');  // across a year
+  });
+  it('parseIsoDateExact() takes only a real yyyy-MM-dd date', () => {
+    expect(toIsoDate(parseIsoDateExact('2026-02-28')!)).toBe('2026-02-28');
+    for (const bad of ['2026-02-31', '2026-2-1', '2026-02-28T00:00', 'x', '', null]) expect(parseIsoDateExact(bad)).toBeNull();
+  });
+
+  it('taipeiToday() is the date in UTC+8', () => {
+    expect(toIsoDate(taipeiToday(new Date(Date.UTC(2026, 11, 31, 23, 30))))).toBe('2027-01-01');
+    expect(toIsoDate(taipeiToday(new Date(Date.UTC(2026, 11, 31, 15, 59))))).toBe('2026-12-31');
   });
 });
