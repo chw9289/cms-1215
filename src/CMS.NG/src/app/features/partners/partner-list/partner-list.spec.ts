@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { Confirmation, ConfirmationService } from 'primeng/api';
 import { Table } from 'primeng/table';
 import { clickPButton, provideTestingDefaults } from '@core/testing/test-providers';
@@ -124,6 +124,24 @@ describe('PartnerList', () => {
 
     expect(service.query).toHaveBeenCalledOnceWith({ keyword: null });
     expect(JSON.parse(sessionStorage.getItem(FILTERS_KEY)!)).toEqual({ keyword: null });
+  });
+
+  it('a slower answer to an older search never replaces the newer one', async () => {
+    await create();
+    const replies: Subject<Partner[]>[] = [];
+    service.query.and.callFake(() => {
+      const reply = new Subject<Partner[]>();
+      replies.push(reply);
+      return reply;
+    });
+
+    fixture.componentInstance['search'](); // #1 (slow)
+    fixture.componentInstance['search'](); // #2 (fast)
+    replies[1].next(partners);
+    replies[0].next([partners[0]]);
+    fixture.detectChanges();
+
+    expect(el.querySelectorAll('[data-testid="partner-row"]').length).toBe(partners.length);
   });
 
   it('persists sort and page changes', async () => {

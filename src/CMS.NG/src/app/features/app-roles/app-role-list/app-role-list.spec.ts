@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { Confirmation, ConfirmationService } from 'primeng/api';
 import { Table } from 'primeng/table';
 import { clickPButton, provideTestingDefaults } from '@core/testing/test-providers';
@@ -112,6 +112,24 @@ describe('AppRoleList', () => {
 
     expect(service.query).toHaveBeenCalledOnceWith(emptyQuery);
     expect(JSON.parse(sessionStorage.getItem(FILTERS_KEY)!)).toEqual(emptyQuery);
+  });
+
+  it('a slower answer to an older search never replaces the newer one', async () => {
+    await create();
+    const replies: Subject<AppRole[]>[] = [];
+    service.query.and.callFake(() => {
+      const reply = new Subject<AppRole[]>();
+      replies.push(reply);
+      return reply;
+    });
+
+    fixture.componentInstance['search'](); // #1 (slow)
+    fixture.componentInstance['search'](); // #2 (fast)
+    replies[1].next(roles);
+    replies[0].next([roles[0]]);
+    fixture.detectChanges();
+
+    expect(el.querySelectorAll('[data-testid="role-row"]').length).toBe(roles.length);
   });
 
   it('persists sort and page changes', async () => {
