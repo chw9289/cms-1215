@@ -29,6 +29,9 @@ export const menuGuard: CanActivateFn & CanActivateChildFn = async (route, state
   // The menu load also brings the user's current roles (a promotion or demotion since login), so wait for it
   // before any role check.
   await menu.whenSettled();
+  // Signed out meanwhile (the menu call got a 401): authInterceptor has already shown 「請重新登入」 and sent the
+  // user to /login, so cancel this navigation quietly; a UrlTree to /login here would navigate a second time.
+  if (!auth.isAuthenticated()) return false;
   if (data.requiredRole && !auth.hasRole(data.requiredRole)) return await deny();
   if (auth.hasRole(ADMIN_ROLE) || data.menuFree) return true;
   return menu.canOpen(state.url) || (await deny());
