@@ -243,4 +243,39 @@ describe('TokenUsageList', () => {
     expect(text).toContain('快取寫入 (1 小時) 80,000');
     expect(text).toContain('快取讀取 2,500,000');
   });
+
+  describe('date range on a narrow screen (#36)', () => {
+    /** Renders the page at the given width with real layout (global styles load in tests too). */
+    async function createAt(width: number): Promise<void> {
+      await create(false);
+      el.style.display = 'block';
+      el.style.width = `${width}px`;
+      document.body.appendChild(el);
+    }
+
+    afterEach(() => el.remove());
+
+    const box = (selector: string) => el.querySelector<HTMLElement>(selector)!.getBoundingClientRect();
+
+    it('keeps both date fields inside a phone-width page (330px of content)', async () => {
+      await createAt(330);
+
+      const page = el.getBoundingClientRect();
+      for (const id of ['f-from', 'f-to']) {
+        const input = box(`#${id}`);
+        expect(input.left).withContext(id).toBeGreaterThanOrEqual(page.left);
+        expect(input.right).withContext(id).toBeLessThanOrEqual(page.right);
+        expect(input.width).withContext(`${id} still wide enough to type a date`).toBeGreaterThanOrEqual(100);
+      }
+    });
+
+    it('keeps 起 ～ 迄 on one row at their usual width on a wide page', async () => {
+      await createAt(1100);
+
+      const from = box('#f-from');
+      const to = box('#f-to');
+      expect(Math.round(to.top)).toBe(Math.round(from.top));
+      expect(to.width).toBeGreaterThanOrEqual(180);
+    });
+  });
 });
