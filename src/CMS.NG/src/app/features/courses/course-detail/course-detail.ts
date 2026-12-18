@@ -7,12 +7,17 @@ import { ButtonModule } from 'primeng/button';
 import {
   CertificationLookup, JobCategoryLookup, LookupService, certificationLabel,
 } from '@core/services/lookup.service';
-import { QrCode } from '@core/components/qr-code/qr-code';
+import { QrCode, safeFileName } from '@core/components/qr-code/qr-code';
+import { saveBlob } from '@core/utils/download';
 import { escapeHtml } from '@core/utils/html';
 import { Course } from '../course.model';
 import { CourseService } from '../course.service';
 
-/** Public course page encoded in the 基本資料 QR code. */
+/**
+ * Public course page encoded in the 基本資料 QR code. The API has its own copy of this rule for the course sheet
+ * PDF (CMS.API/Services/CourseLink.cs); both are pinned to the same example links (COURSE_LINK_EXAMPLES in the
+ * spec, CourseLinkTests in the API), so change them together.
+ */
 export function courseShowUrl(c: Pick<Course, 'pkid' | 'courseId'>): string {
   return `https://www.uuu.com.tw/Course/Show/${c.pkid}/${encodeURIComponent(c.courseId)}`;
 }
@@ -48,6 +53,8 @@ export class CourseDetail implements OnInit {
   protected readonly course = signal<Course | null>(null);
   protected readonly loading = signal(true);
   protected readonly notFound = signal(false);
+  /** True while the course sheet PDF is being fetched (the button is disabled). */
+  protected readonly downloadingPdf = signal(false);
   protected readonly contentFields = CONTENT_FIELDS;
   protected readonly showUrl = courseShowUrl;
 
@@ -94,6 +101,21 @@ export class CourseDetail implements OnInit {
 
   protected edit(): void {
     this.router.navigate(['/courses', this.id(), 'edit']);
+  }
+
+  /** 下載 PDF: the customer-ready course sheet, saved as `<課程名稱>.pdf` (no course code in the name). */
+  protected downloadPdf(): void {
+    const c = this.course();
+    if (!c || this.downloadingPdf()) return;
+    this.downloadingPdf.set(true);
+    // Errors are toasted by httpErrorInterceptor.
+    this.service.downloadPdf(c.pkid).subscribe({
+      next: (pdf) => {
+        saveBlob(pdf, `${safeFileName(c.title)}.pdf`);
+        this.downloadingPdf.set(false);
+      },
+      error: () => this.downloadingPdf.set(false),
+    });
   }
 
   protected remove(): void {
