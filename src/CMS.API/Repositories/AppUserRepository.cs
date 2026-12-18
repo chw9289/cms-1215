@@ -9,6 +9,8 @@ namespace CMS.API.Repositories;
 
 public class AppUserRepository(IDbConnectionFactory db) : IAppUserRepository
 {
+    private const int ForeignKeyViolation = 547;
+
     // PasswordHash is deliberately never selected.
     private const string SelectSql = """
         SELECT u.pkid AS Pkid, u.UserId, u.UserName, u.IsActive, u.PasswordUpdatedTime,
@@ -163,7 +165,15 @@ public class AppUserRepository(IDbConnectionFactory db) : IAppUserRepository
         var adminsBefore = await AdminGuard.CountActiveAdminsAsync(conn, tx);
 
         await conn.ExecuteAsync("DELETE FROM AppUserRole WHERE UserId = @userId", new { userId }, tx);
-        await conn.ExecuteAsync("DELETE FROM AppUser WHERE pkid = @pkid", new { pkid }, tx);
+        try
+        {
+            await conn.ExecuteAsync("DELETE FROM AppUser WHERE pkid = @pkid", new { pkid }, tx);
+        }
+        catch (SqlException ex) when (ex.Number == ForeignKeyViolation)
+        {
+            // Still referenced by AppUserApiKey (revoked keys stay) or TokenUsage, whose FKs do not cascade.
+            return GuardedWrite.InUse; // disposing tx rolls back, the role links included
+        }
         if (AdminGuard.LeftNoAdmin(adminsBefore, await AdminGuard.CountActiveAdminsAsync(conn, tx)))
         {
             tx.Rollback();

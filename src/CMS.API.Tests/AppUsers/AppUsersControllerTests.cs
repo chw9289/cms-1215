@@ -284,6 +284,32 @@ public class AppUsersControllerTests : IDisposable
     public async Task Delete_Missing_Returns404()
         => Assert.Equal(HttpStatusCode.NotFound, (await _client.DeleteAsync($"{Url}/999")).StatusCode);
 
+    [Fact]
+    public async Task Delete_UserWithARevokedApiKey_Returns409AndKeepsTheUser()
+    {
+        var key = (await _factory.ApiKeys.CreateAsync("jenny", "laptop", "hash", "cms_abcd", 10))!;
+        await _factory.ApiKeys.RevokeAsync("jenny", key.Pkid);  // a revoked key keeps its row, so the FK still holds
+
+        var res = await _client.DeleteAsync($"{Url}/3");
+
+        Assert.Equal(HttpStatusCode.Conflict, res.StatusCode);
+        Assert.Equal(AppUserMessages.UserInUse, (await res.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("message").GetString());
+        Assert.Equal(HttpStatusCode.OK, (await _client.GetAsync($"{Url}/3")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Delete_UserWithTokenUsage_Returns409AndKeepsTheUser()
+    {
+        _factory.TokenUsage.Add("s1", "jenny", "p",
+            new TokenUsageRow { UsageDate = new DateOnly(2026, 12, 1), Model = "claude-opus-5-5", InputTokens = 7 });
+
+        var res = await _client.DeleteAsync($"{Url}/3");
+
+        Assert.Equal(HttpStatusCode.Conflict, res.StatusCode);
+        Assert.Equal(AppUserMessages.UserInUse, (await res.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("message").GetString());
+        Assert.Equal(HttpStatusCode.OK, (await _client.GetAsync($"{Url}/3")).StatusCode);
+    }
+
     // ---------- Lookup ----------
 
     [Fact]
