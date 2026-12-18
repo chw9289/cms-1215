@@ -32,7 +32,7 @@ public class PublishStatusRepository(IDbConnectionFactory db) : IPublishStatusRe
         if (!string.IsNullOrWhiteSpace(query.Keyword))
         {
             sql.Append(" AND s.Description LIKE @Keyword");
-            p.Add("Keyword", $"%{query.Keyword.Trim()}%");
+            p.Add("Keyword", SqlLike.Contains(query.Keyword));
         }
         if (query.IsDraft.HasValue)
         {

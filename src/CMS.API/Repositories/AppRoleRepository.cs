@@ -31,7 +31,7 @@ public class AppRoleRepository(IDbConnectionFactory db) : IAppRoleRepository
         if (!string.IsNullOrWhiteSpace(query.Keyword))
         {
             sql.Append(" AND (r.RoleId LIKE @Keyword OR r.RoleName LIKE @Keyword)");
-            p.Add("Keyword", $"%{query.Keyword.Trim()}%");
+            p.Add("Keyword", SqlLike.Contains(query.Keyword));
         }
         if (query.PermissionLevelFrom.HasValue)
         {

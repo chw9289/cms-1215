@@ -34,7 +34,7 @@ public class AppUserRepository(IDbConnectionFactory db) : IAppUserRepository
         if (!string.IsNullOrWhiteSpace(query.Keyword))
         {
             sql.Append(" AND (u.UserId LIKE @Keyword OR u.UserName LIKE @Keyword)");
-            p.Add("Keyword", $"%{query.Keyword.Trim()}%");
+            p.Add("Keyword", SqlLike.Contains(query.Keyword));
         }
         if (query.IsActive.HasValue)
         {
